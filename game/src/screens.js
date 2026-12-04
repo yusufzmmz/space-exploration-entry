@@ -3,7 +3,6 @@
 // readable at a glance.
 import { PALETTE } from './config.js';
 import { UPGRADES, cargoValue } from './economy.js';
-import { SHIPS } from './ships.js';
 import { siteCounts } from './system.js';
 
 /** Title: name, hook, scale, ships, modes — everything a first screenshot must carry. */
@@ -26,7 +25,6 @@ export function drawTitle(renderer, state) {
   renderer.text('refuel and upgrade. Hide in a world’s shadow when the flare wave comes.', 640, 474, 14, PALETTE.hud, 'center');
   renderer.text('ENTER — START CHARTING', 640, 524, 18, PALETTE.good, 'center', '800');
   renderer.text(`Best chart: ${state.best} sites`, 640, 548, 12, PALETTE.hudDim, 'center');
-  void SHIPS;
 }
 
 /** Shop at a docked station: sell cargo, buy fuel, buy upgrades. */

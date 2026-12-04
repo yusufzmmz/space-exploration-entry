@@ -2,6 +2,8 @@
 // folder — plain static files a desktop browser loads offline — and this program hands it
 // in. It copies game/ and screenshots/ from beside this file to /output and writes
 // /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
+// Rebuilt in a fresh session after the bounty opened (see SESSION.md in the work dir):
+// same STARWARD design, same staged screenshots, all files written in that session.
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 

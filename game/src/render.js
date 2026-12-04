@@ -3,7 +3,7 @@
 // flare wave, and the HUD — fuel, hull, credits, cargo, sites charted, the flare clock, the
 // discovery log and the callouts that land. Everything the judge sees is drawn here.
 import { FIELD, PALETTE, STAR } from './config.js';
-import { worldPosition } from './system.js';
+import { siteCounts, worldPosition } from './system.js';
 import { flareCountdown, isSheltered } from './flare.js';
 import { RESOURCES } from './economy.js';
 
@@ -220,7 +220,7 @@ export function createRenderer(canvas) {
 
   function drawHud(state) {
     const { ship, hold, system } = state;
-    const { total, found } = siteCountsOf(system);
+    const { total, found } = siteCounts(system);
     panel(10, 10, 1260, 46);
     // Fuel gauge.
     text('FUEL', 24, 30, 12, PALETTE.hudDim, 'left', '700');
@@ -280,12 +280,6 @@ export function createRenderer(canvas) {
       text(call.text, 640, 116 + call.slot * 38, 24, call.color, 'center', '800');
       ctx.globalAlpha = 1;
     }
-  }
-
-  function siteCountsOf(system) {
-    const total = system.worlds.reduce((n, w) => n + w.sites.length, 0);
-    const found = system.worlds.reduce((n, w) => n + w.sites.filter((s) => s.found).length, 0);
-    return { total, found };
   }
 
   return {

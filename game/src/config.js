@@ -19,10 +19,10 @@ export const SHIP = {
   maxSpeed: 340,
   /** Fuel burned per second of full thrust. */
   burnRate: 2.4,
-  /** Hull points; a flare hit in open space costs this much, a rock hit this much. */
+  /** Hull points; a flare hit in open space costs flareHit, a rock hit costs rockHit. */
   hull: 100,
   flareHit: 18,
-  rockHit: 12,
+  rockHit: 8,
 };
 
 /** Gravity: a world's pull inside its reach, and the free slingshot boost near its edge. */

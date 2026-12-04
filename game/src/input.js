@@ -1,4 +1,4 @@
-// Keyboard and mouse, read every frame. Arrows or WASD thrust, Space brakes, S scans,
+// Keyboard and mouse, read every frame. Arrows or WASD thrust, Space brakes, Q scans,
 // E docks and interacts, P pauses, M opens the contracts list. The mouse plots a route
 // (click a world) and works the menus. Nothing here depends on the frame rate.
 export const ACTION_CONFIRM = 'confirm';

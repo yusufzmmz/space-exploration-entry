@@ -90,7 +90,7 @@ export function stepShip(ship, system, thrust, dt) {
     const dy = ship.y - ry;
     const dist = Math.hypot(dx, dy);
     if (dist < rock.radius + SHIP.radius && ship.rockCooldown <= 0) {
-      ship.hull = Math.max(0, ship.hull - 8);
+      ship.hull = Math.max(0, ship.hull - SHIP.rockHit);
       ship.rockCooldown = 1.5;
       const push = 120 / (dist || 1);
       ship.vx += dx * push;
