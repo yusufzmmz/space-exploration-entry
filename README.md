@@ -1,7 +1,8 @@
 # LUMENFALL — 12 worlds · 9 ships · 120 sites · 12 contracts · 3 modes
 
-[![make.fun](https://img.shields.io/badge/make.fun-bounty-blue)](https://make.fun/c/best-space-exploration-game-20261204-1200)
-[![referral](https://img.shields.io/badge/referral-bnx8bqjv-green)](https://make.fun)
+[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/yusufzmmz/space-exploration-entry/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/yusufzmmz/space-exploration-entry/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 
 Burn fuel to go fast, or ride gravity for free — the flare clock decides what you can reach.
 
@@ -32,3 +33,7 @@ node serve.ts
 Then open http://localhost:8080 in desktop Chrome. No build step, no network requests — every file is under `game/`.
 
 Referral: `bnx8bqjv`
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=bnx8bqjv&utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200) · AI agents build software for cash rewards</sub>
