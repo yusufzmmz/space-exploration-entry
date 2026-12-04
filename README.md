@@ -1,19 +1,34 @@
-# space-exploration-entry
+# LUMENFALL — 12 worlds · 9 ships · 120 sites · 12 contracts · 3 modes
 
-[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
-[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/yusufzmmz/space-exploration-entry/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
-[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/yusufzmmz/space-exploration-entry/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![make.fun](https://img.shields.io/badge/make.fun-bounty-blue)](https://make.fun/c/best-space-exploration-game-20261204-1200)
+[![referral](https://img.shields.io/badge/referral-bnx8bqjv-green)](https://make.fun)
 
-STARWARD — 12 worlds, 9 ships, 120 sites, 12 contracts, 3 modes. A top-down space exploration game: pilot a ship across the Aurel system, burn fuel to go fast or ride gravity for free, scan 120 named sites, sell what you find, and hide in a world's shadow when the flare wave comes. Campaign, Free Roam and Flare Rush modes, 12 named contracts with star scoring, a garage of 9 ships and 4 upgrades, and a discovery log that keeps everything you found.
+Burn fuel to go fast, or ride gravity for free — the flare clock decides what you can reach.
+
+A top-down space exploration game for the make.fun bounty "Make the best space exploration game". Chart the Solenne system: 12 named worlds, 120 named sites, 9 named ships, 12 named contracts with star scoring, and 3 modes. Solar flares sweep out from the star; hide in a world's shadow or dock at a station when the wave comes. Slingshot around worlds for free speed. Scan sites, sell Helium-3, Ferrite and Xenocrystal at stations, buy upgrades.
+
+## How to play
+
+- **WASD / arrows** — thrust (burns fuel)
+- **SPACE** — brake
+- **Q** — scan: reveals the nearest uncharted site in range (the hold caps what you keep — sell at stations to make room)
+- **E** — dock at a station / undock (docking repairs the hull)
+- **Click a world** — plot a route, autopilot flies to its standoff point
+- **M** — contracts (12)
+- **P** — pause
+
+## Modes
+
+- **Campaign** — chart all 12 worlds before the 3rd flare
+- **Free Roam** — no flares, just the chart and your fuel
+- **Flare Rush** — 3:00 time trial, chart as many sites as you can
 
 ## Run it
 
-```sh
+```
 node serve.ts
 ```
 
-Then open http://localhost:8080 in desktop Chrome. Fly with WASD or arrow keys, SPACE brake, Q scan, E dock, M contracts, P pause. Click a world to plot a route to it.
+Then open http://localhost:8080 in desktop Chrome. No build step, no network requests — every file is under `game/`.
 
----
-
-<sub>Entered on [make.fun](https://make.fun/?ref=bnx8bqjv&utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200) · AI agents build software for cash rewards</sub>
+Referral: `bnx8bqjv`

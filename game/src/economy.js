@@ -1,65 +1,64 @@
-// Credits, cargo and the shop: what a discovery is worth, what fuel costs, and what an
-// upgrade buys. Selling happens at a station; buying happens there too. The numbers are the
-// economy the HUD shows, so they stay small and readable.
-import { ECONOMY } from './config.js';
+// LUMENFALL — cargo, credits, prices and upgrades. One job: the economy.
+import { PRICES, UPGRADES, FUEL } from './config.js';
 
-export const RESOURCES = {
-  helium: { name: 'Helium-3', short: 'He-3', color: '#7fe3ff' },
-  ferrite: { name: 'Ferrite', short: 'Fe', color: '#e0a458' },
-  xenocrystal: { name: 'Xenocrystal', short: 'Xe', color: '#c9a7ff' },
-};
+export const RESOURCE_NAMES = { he3: 'Helium-3', ferrite: 'Ferrite', xeno: 'Xenocrystal' };
+export const RESOURCE_SHORT = { he3: 'He-3', ferrite: 'Fe', xeno: 'Xe' };
 
-/** The shop's four upgrades: each one changes how the ship flies, scans or survives. */
-export const UPGRADES = [
-  { id: 'engine', name: 'Ion Engine Mk II', cost: 220, text: '+35% thrust' },
-  { id: 'tank', name: 'Aux Tank', cost: 180, text: '+60 max fuel' },
-  { id: 'scanner', name: 'Deep Scanner', cost: 200, text: '+60% scan range' },
-  { id: 'shield', name: 'Flare Shielding', cost: 260, text: 'Half flare damage' },
-];
-
-/** Fresh hold: empty cargo, starting credits and a full tank. */
-export function freshHold(ship) {
-  return {
-    credits: ECONOMY.startCredits,
-    fuel: ship.tank,
-    maxFuel: ship.tank,
-    cargo: { helium: 0, ferrite: 0, xenocrystal: 0 },
-    upgrades: [],
-  };
-}
-
-/** Credits a full cargo is worth at station prices. */
 export function cargoValue(cargo) {
-  return Object.entries(cargo).reduce(
-    (sum, [key, amount]) => sum + amount * (ECONOMY.prices[key] ?? 0),
-    0,
-  );
+  return (cargo.he3 || 0) * PRICES.he3 + (cargo.ferrite || 0) * PRICES.ferrite + (cargo.xeno || 0) * PRICES.xeno;
 }
 
-/** Sell everything in the hold; returns the credits earned. */
-export function sellCargo(hold) {
-  const value = cargoValue(hold.cargo);
-  hold.cargo = { helium: 0, ferrite: 0, xenocrystal: 0 };
-  hold.credits += value;
+export function cargoUnits(cargo) {
+  return (cargo.he3 || 0) + (cargo.ferrite || 0) + (cargo.xeno || 0);
+}
+
+// Free hold space on this ship: scanning cannot overfill the hold.
+export function cargoRoom(state) {
+  return Math.max(0, state.ship.cargo - cargoUnits(state.cargo));
+}
+
+export function sellAll(state) {
+  const value = cargoValue(state.cargo);
+  if (value <= 0) return 0;
+  state.credits += value;
+  state.cargo = { he3: 0, ferrite: 0, xeno: 0 };
   return value;
 }
 
-/** Buy fuel at a station: as much as the credits cover, up to a full tank. */
-export function buyFuel(hold, wanted) {
-  const room = hold.maxFuel - hold.fuel;
-  const affordable = Math.floor(hold.credits / ECONOMY.fuelPrice);
-  const amount = Math.max(0, Math.min(room, wanted, affordable));
-  hold.fuel += amount;
-  hold.credits -= amount * ECONOMY.fuelPrice;
-  return amount;
+export function refuelCost(state) {
+  const missing = state.ship.tank - state.ship.fuel;
+  return Math.max(0, Math.ceil(missing)) * FUEL.refillPrice;
 }
 
-/** Buy one upgrade by id; false when it is owned or unaffordable. */
-export function buyUpgrade(hold, id) {
-  const item = UPGRADES.find((u) => u.id === id);
-  if (!item || hold.upgrades.includes(id) || hold.credits < item.cost) return false;
-  hold.credits -= item.cost;
-  hold.upgrades.push(id);
-  if (id === 'tank') hold.maxFuel += 60;
-  return true;
+export function buyFuel(state) {
+  const cost = refuelCost(state);
+  if (cost <= 0) return { ok: false, why: 'Tank already full.' };
+  if (state.credits < cost) return { ok: false, why: 'Not enough credits for fuel.' };
+  state.credits -= cost;
+  state.ship.fuel = state.ship.tank;
+  return { ok: true, cost };
+}
+
+export function upgradeById(id) {
+  return UPGRADES.find((u) => u.id === id);
+}
+
+export function buyUpgrade(state, id) {
+  const up = upgradeById(id);
+  if (!up) return { ok: false, why: 'No such upgrade.' };
+  if (state.upgrades.includes(id)) return { ok: false, why: 'Already installed.' };
+  if (state.credits < up.cost) return { ok: false, why: 'Not enough credits.' };
+  state.credits -= up.cost;
+  state.upgrades.push(id);
+  if (id === 'engine') state.ship.thrust = Math.round(state.ship.thrust * 1.4);
+  if (id === 'tank') {
+    state.ship.tank += 50;
+    state.ship.fuel += 50;
+  }
+  if (id === 'scanner') state.ship.scan += 80;
+  return { ok: true, cost: up.cost };
+}
+
+export function damageScale(state) {
+  return state.upgrades.includes('shield') ? 0.5 : 1;
 }

@@ -1,77 +1,36 @@
-// Twelve named contracts: the structured goals of a run. Each one names a place, a job and
-// a pay-off, and scores one to three stars by how fast and how thrifty the run was. A
-// contract's stars are the proof, on screen, that the chart was worked, not wandered.
+// LUMENFALL — the twelve named contracts. One job: missions + star scoring.
 export const MISSIONS = [
-  {
-    id: 'first-light', name: 'First Light', world: 'Cindral',
-    text: 'Chart 3 sites on Cindral and return to its station.',
-    need: { type: 'sites', world: 'Cindral', count: 3 }, reward: 60,
-  },
-  {
-    id: 'dune-run', name: 'Dune Run', world: 'Vessa',
-    text: 'Chart 4 sites on Vessa without docking twice.',
-    need: { type: 'sites', world: 'Vessa', count: 4 }, reward: 80,
-  },
-  {
-    id: 'tide-lock', name: 'Tide Lock', world: 'Thale',
-    text: 'Find the Deep Trench on Thale and bring back 20 helium.',
-    need: { type: 'site', world: 'Thale', site: 'Deep Trench' }, reward: 110,
-  },
-  {
-    id: 'storm-rider', name: 'Storm Rider', world: 'Brume',
-    text: 'Slingshot around Brume, then chart 3 of its sites.',
-    need: { type: 'sling-sites', world: 'Brume', count: 3 }, reward: 130,
-  },
-  {
-    id: 'whiteout', name: 'Whiteout', world: 'Ivo',
-    text: 'Open the Cryo Vault on Ivo and carry its xenocrystal home.',
-    need: { type: 'site', world: 'Ivo', site: 'Cryo Vault' }, reward: 150,
-  },
-  {
-    id: 'fire-line', name: 'Fire Line', world: 'Karg',
-    text: 'Chart 5 sites on Karg while a flare is on the chart.',
-    need: { type: 'sites', world: 'Karg', count: 5 }, reward: 170,
-  },
-  {
-    id: 'canopy', name: 'Canopy', world: 'Nym',
-    text: 'Find the Moss Temple on Nym and log 6 Nym sites.',
-    need: { type: 'sites', world: 'Nym', count: 6 }, reward: 160,
-  },
-  {
-    id: 'ring-diver', name: 'Ring Diver', world: 'Ostral',
-    text: 'Slingshot around Ostral and chart the Ring Diver Wreck.',
-    need: { type: 'site', world: 'Ostral', site: 'Ring Diver Wreck' }, reward: 190,
-  },
-  {
-    id: 'grey-road', name: 'Grey Road', world: 'Pyrr',
-    text: 'Chart 6 sites on Pyrr, the far side of the belt.',
-    need: { type: 'sites', world: 'Pyrr', count: 6 }, reward: 200,
-  },
-  {
-    id: 'far-watch', name: 'Far Watch', world: 'Selka',
-    text: 'Open the Crystal Grotto on Selka and survive a flare out there.',
-    need: { type: 'site', world: 'Selka', site: 'Crystal Grotto' }, reward: 230,
-  },
-  {
-    id: 'night-bloom', name: 'Night Bloom', world: 'Umbra',
-    text: 'Chart 5 sites on Umbra without taking flare damage.',
-    need: { type: 'sites', world: 'Umbra', count: 5 }, reward: 250,
-  },
-  {
-    id: 'halcyon', name: 'Halcyon', world: 'Halcyon',
-    text: 'Reach Halcyon, chart the First Colony, and come home.',
-    need: { type: 'site', world: 'Halcyon', site: 'First Colony' }, reward: 300,
-  },
+  { id: 0, name: 'First Light Run', kind: 'chart', world: 'Virelle', sites: 3, reward: 90, limit: 120, brief: 'Chart 3 sites on Virelle before the light fades.' },
+  { id: 1, name: 'The Rust Ledger', kind: 'deliver', world: 'Ostran', resource: 'ferrite', amount: 50, reward: 140, limit: 180, brief: 'Deliver 50 Ferrite to Ostran Station.' },
+  { id: 2, name: 'Cold Cargo', kind: 'deliver', world: 'Kethra', resource: 'xeno', amount: 20, reward: 160, limit: 200, brief: 'Deliver 20 Xenocrystal to Kethra Station.' },
+  { id: 3, name: 'Mire Mail', kind: 'chart', world: 'Solmire', sites: 4, reward: 110, limit: 150, brief: 'Chart 4 sites on Solmire for the mail boats.' },
+  { id: 4, name: 'Timber Tithe', kind: 'deliver', world: 'Brindal', resource: 'he3', amount: 60, reward: 170, limit: 210, brief: 'Deliver 60 Helium-3 to Brindal Station.' },
+  { id: 5, name: 'Black Glass Run', kind: 'chart', world: 'Nyxara', sites: 4, reward: 120, limit: 160, brief: 'Chart 4 sites on Nyxara in the dark.' },
+  { id: 6, name: 'Prism Courier', kind: 'deliver', world: 'Pellion', resource: 'xeno', amount: 30, reward: 200, limit: 220, brief: 'Deliver 30 Xenocrystal to Pellion Station.' },
+  { id: 7, name: 'Ember Contract', kind: 'chart', world: 'Zorath', sites: 5, reward: 150, limit: 190, brief: 'Chart 5 sites on Zorath while it burns.' },
+  { id: 8, name: 'Whiteout Relay', kind: 'deliver', world: 'Iverna', resource: 'ferrite', amount: 75, reward: 180, limit: 230, brief: 'Deliver 75 Ferrite to Iverna Station.' },
+  { id: 9, name: 'Ring Harvest', kind: 'chart', world: 'Tarnok', sites: 5, reward: 160, limit: 200, brief: 'Chart 5 sites on Tarnok, rings and all.' },
+  { id: 10, name: 'Tide Ledger', kind: 'deliver', world: 'Luthra', resource: 'he3', amount: 90, reward: 190, limit: 240, brief: 'Deliver 90 Helium-3 to Luthra Station.' },
+  { id: 11, name: 'Mist Cartography', kind: 'chart', world: 'Ondine', sites: 6, reward: 200, limit: 260, brief: 'Chart 6 sites on Ondine through the mist.' },
 ];
 
-/** Fresh mission progress: nothing done, nothing claimed. */
-export function freshMissions() {
-  return MISSIONS.map((m) => ({ ...m, done: false, stars: 0, startedAt: null }));
+// Stars: 3 when fast and fuel-frugal, 2 inside the limit, else 1.
+export function starsFor(elapsed, limit, fuelUsed) {
+  if (elapsed <= limit * 0.5 && fuelUsed <= 40) return 3;
+  if (elapsed <= limit) return 2;
+  return 1;
 }
 
-/** Stars for a finished contract: gold for fast and thrifty, silver for one of the two. */
-export function starsFor(elapsedSeconds, fuelLeft) {
-  if (elapsedSeconds <= 75 && fuelLeft >= 45) return 3;
-  if (elapsedSeconds <= 150 || fuelLeft >= 45) return 2;
-  return 1;
+export function missionProgress(state, mission) {
+  const world = state.system.worlds.find((w) => w.name === mission.world);
+  if (!world) return { done: false, have: 0, need: 0 };
+  if (mission.kind === 'chart') {
+    const have = state.system.sites.filter((s) => s.worldId === world.id && s.charted).length;
+    return { done: have >= mission.sites, have, need: mission.sites };
+  }
+  // Deliveries only count when docked at the contract's own station:
+  // hauling the cargo is not the same as handing it over.
+  const have = state.cargo[mission.resource] || 0;
+  const dockedHere = state.docked === world.id;
+  return { done: have >= mission.amount && dockedHere, have, need: mission.amount };
 }

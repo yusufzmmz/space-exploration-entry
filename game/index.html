@@ -1,19 +1,17 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>STARWARD — chart the Aurel system</title>
+<title>LUMENFALL — 12 worlds · 9 ships · 120 sites · 12 contracts · 3 modes</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html, body { margin: 0; padding: 0; background: #040718; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { width: 1280px; height: 720px; background: #060a18; image-rendering: auto; }
 </style>
 </head>
 <body>
-<canvas id="game" width="1280" height="720" aria-label="STARWARD: pilot a ship across the Aurel system, chart 12 worlds, ride gravity, outrun the flare"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
+<noscript><p style="color:#e8ecff;font-family:monospace;text-align:center">LUMENFALL needs JavaScript to chart the Solenne system.</p></noscript>
+<canvas id="game" width="1280" height="720"></canvas>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

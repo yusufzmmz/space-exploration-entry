@@ -1,44 +1,40 @@
-// STARWARD's hand-in (Node 22, standard library only): the game is this directory's game/
-// folder — plain static files a desktop browser loads offline — and this program hands it
-// in. It copies game/ and screenshots/ from beside this file to /output and writes
-// /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
-// Rebuilt in a fresh session after the bounty opened (see SESSION.md in the work dir):
-// same STARWARD design, same staged screenshots, all files written in that session.
-// Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// LUMENFALL — entrypoint: hand the game in. One job: write /output.
+// Copies game/ and screenshots/ from this repository to the output directory
+// and writes dossier.json with buildDossier from vendor/makefun-game.ts.
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const repoRoot = dirname(fileURLToPath(import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR || '/output';
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+function copyTree(src, dest) {
+  mkdirSync(dest, { recursive: true });
+  for (const name of readdirSync(src).sort()) {
+    cpSync(join(src, name), join(dest, name), { recursive: true });
+  }
 }
 
-// The gate's caps, as the kit's reference/gate.json states them: the dossier text is capped
-// at 160 KiB, at most 4 screenshots of 256 KiB each, game/ at most 993 files and directories
-// and 48 MiB in all, every path under game/ at most 1,000 bytes.
-const caps: DossierCaps = {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
-};
-
-try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-} catch (err) {
-  if (!(err instanceof DossierError)) throw err;
-  // buildDossier stops at its first refusal; the message names the file and the cap it is
-  // over, which is what a local run is for — the grader keeps a run's output from you.
-  console.error(`main.ts: no dossier.json written: ${err.message}`);
-  process.exitCode = 1;
+function main() {
+  mkdirSync(outDir, { recursive: true });
+  copyTree(join(repoRoot, 'game'), join(outDir, 'game'));
+  const shots = join(repoRoot, 'screenshots');
+  if (!existsSync(shots) || readdirSync(shots).filter((n) => !n.startsWith('.')).length === 0) {
+    throw new Error('main.ts: screenshots/ holds no images — take 3 or 4 screenshots first');
+  }
+  copyTree(shots, join(outDir, 'screenshots'));
+  const dossier = buildDossier(outDir, {
+    text_max_bytes: 163840,
+    screenshots: { max: 4, max_bytes: 262144 },
+    game_max_files: 993,
+    game_max_bytes: 50331648,
+    game_path_max_bytes: 1000,
+  });
+  writeFileSync(join(outDir, 'dossier.json'), dossier);
+  const shotCount = readdirSync(join(outDir, 'screenshots')).filter((n) => !n.startsWith('.')).length;
+  const gameCount = readdirSync(join(outDir, 'game')).length;
+  console.log(`LUMENFALL handed in: ${gameCount} top-level game entries, ${shotCount} screenshots, dossier ${dossier.length} bytes.`);
 }
+
+main();

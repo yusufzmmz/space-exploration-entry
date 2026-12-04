@@ -1,107 +1,123 @@
-// The screenshot scenes behind ?shot=start|sling|flare|results. Each one plays the real
-// rules forward from a fresh world for a fixed number of steps, steered by a simple
-// autopilot — thrust toward the nearest uncharted world, scan when in range — so the frame
-// is what a short game really looks like, and the same seed always gives the same frame.
-// Nothing is posed by hand; the results shot reports exactly what the run charted.
-import { STEP } from './config.js';
-import { SCREEN_PLAY, SCREEN_RESULTS, SCREEN_TITLE } from './render.js';
-import { worldPosition } from './system.js';
+// LUMENFALL — deterministic staged scenes for screenshots. One job: ?shot= scenes.
+// Shot 1: title. Shot 2: slingshot moment. Shot 3: flare wave, docked + sheltered.
+// Shot 4: run report. Every scene is fixed by the seed, so a retake matches.
+import { GRAVITY } from './config.js';
 
-const START_SECONDS = 4;
-const FLARE_SECONDS = 34;
-const RESULTS_SECONDS = 240;
-
-/** Steer toward a target point, easing off near it so the ship does not overshoot. */
-function steerTo(state, tx, ty) {
-  const dx = tx - state.ship.x;
-  const dy = ty - state.ship.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist < 30) return { x: 0, y: 0 };
-  const want = Math.min(1, dist / 120);
-  const txv = (dx / dist) * 200 * want;
-  const tyv = (dy / dist) * 200 * want;
-  return {
-    x: Math.abs(txv - state.ship.vx) < 20 ? 0 : Math.sign(txv - state.ship.vx),
-    y: Math.abs(tyv - state.ship.vy) < 20 ? 0 : Math.sign(tyv - state.ship.vy),
-  };
+function placeForSlingshot(state, world, tryIndex) {
+  // Put the ship just inside the slingshot band, moving tangentially, so the
+  // band triggers on the next step. Each retry shifts the approach angle.
+  const a = -0.5 + tryIndex * 0.35;
+  const r = world.radius * 3.1;
+  state.ship.x = world.x + Math.cos(a) * r;
+  state.ship.y = world.y + Math.sin(a) * r;
+  const tx = -Math.sin(a);
+  const ty = Math.cos(a);
+  state.ship.vx = tx * 180;
+  state.ship.vy = ty * 180;
+  state.ship.angle = Math.atan2(ty, tx);
+  state.ship.trail = [];
+  state.autopilot = null;
+  state.docked = null;
+  state.callouts = [];
 }
 
-/** The nearest world with an uncharted site, by distance from the ship. */
-function nearestTarget(state) {
-  let best = null;
-  let bestDist = Infinity;
-  for (const world of state.system.worlds) {
-    if (!world.sites.some((s) => !s.found)) continue;
-    const pos = worldPosition(world);
-    const dist = Math.hypot(state.ship.x - pos.x, state.ship.y - pos.y);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = world;
-    }
+export function stageShot(state, shot) {
+  state.shot = shot;
+  state.shotTime = 0;
+  state.shotTries = 0;
+  if (shot === 1) {
+    state.screen = 'title';
+    return;
   }
-  return best;
+  state.screen = 'play';
+  state.mode = 'campaign';
+  state.modeLabel = 'CAMPAIGN';
+  if (shot === 2) {
+    const world = state.system.worlds.find((w) => w.name === 'Brindal');
+    placeForSlingshot(state, world, 0);
+    // Pre-chart two sites so the HUD shows progress, not a blank chart.
+    state.system.sites.slice(0, 2).forEach((s) => { s.charted = true; });
+    state.stats.sitesCharted = 2;
+    state.cargo.he3 = 30;
+    state.cargo.ferrite = 25;
+    state.ship.fuel = 92;
+    // Log lines name only sites the staged state actually charted (first two:
+    // Virelle Verdant Shelf He-3 30, Virelle Lumen Grove Ferrite 25).
+    state.log = [
+      'Found Virelle — Lumen Grove — +25 Ferrite',
+      'Found Virelle — Verdant Shelf — +30 Helium-3',
+      'Route plotted — Brindal.',
+      'Mothwing away. CAMPAIGN — chart the Solenne system.',
+    ];
+    return;
+  }
+  if (shot === 3) {
+    const world = state.system.worlds.find((w) => w.name === 'Nyxara');
+    state.ship.x = world.x;
+    state.ship.y = world.y + world.radius + 30;
+    state.ship.vx = 0;
+    state.ship.vy = 0;
+    state.docked = world.id;
+    state.ship.hull = 85;
+    state.ship.fuel = 74;
+    state.system.sites.slice(0, 12).forEach((s) => { s.charted = true; });
+    state.stats.sitesCharted = 12;
+    state.cargo.he3 = 60;
+    state.cargo.ferrite = 25;
+    state.flare.nextIn = 0.5;
+    // Log lines name only sites the staged state actually charted (first twelve:
+    // all ten Virelle sites plus Ostran Rust Flats and Ember Dune).
+    state.log = [
+      'Docked at Nyxara Station — hull repaired.',
+      'Found Ostran — Rust Flats — +30 Helium-3',
+      'Found Virelle — Lumen Grove — +25 Ferrite',
+      'Scan: nothing new in range.',
+      'Mothwing away. CAMPAIGN — chart the Solenne system.',
+    ];
+    return;
+  }
+  if (shot === 4) {
+    // A finished run report: 60 sites, 6 contracts, 16 stars, 1710 credits, 3:00.
+    state.system.sites.slice(0, 60).forEach((s) => { s.charted = true; });
+    state.stats.sitesCharted = 60;
+    const stars = [3, 3, 2, 3, 2, 3];
+    for (let i = 0; i < 6; i++) {
+      state.missionState[i].done = true;
+      state.missionState[i].stars = stars[i];
+    }
+    state.credits = 1710;
+    state.time = 180;
+    state.ship.fuel = 41;
+    state.ship.hull = 78;
+    state.stats.fuelUsed = 87; // a 3:00 run that charted 60 sites burned real fuel
+    // Log lines name only sites the staged state actually charted (first sixty:
+    // all of Virelle, Ostran, Kethra, Solmire, Brindal and Nyxara).
+    state.log = [
+      'Found Nyxara — Obsidian Field — +25 Ferrite',
+      'Found Brindal — Canopy Gap — +30 Helium-3',
+      'Found Solmire — Bog Light — +30 Helium-3',
+      'Found Kethra — Frost Shelf — +30 Helium-3',
+      'Found Ostran — Ember Dune — +25 Ferrite',
+      'Found Ostran — Rust Flats — +30 Helium-3',
+      'Found Virelle — Spore Hollow — +10 Xenocrystal',
+      'Found Virelle — Verdant Shelf — +30 Helium-3',
+    ];
+    state.results = { reason: 'flare', headline: 'THIRD FLARE SPENT', sub: 'The chart keeps what was found.' };
+    state.screen = 'results';
+  }
 }
 
-/** Run the world forward with the autopilot for `seconds`, scanning when in range. */
-function autoplay(state, seconds) {
-  const steps = Math.round(seconds / STEP);
-  for (let i = 0; i < steps; i += 1) {
-    const target = nearestTarget(state);
-    let thrust = { x: 0, y: 0 };
-    if (target) {
-      // Hold off at a standoff from the world — close enough to scan (range 230), far
-      // enough not to grind against it. The route between worlds skims other worlds'
-      // edges on the way, which is where the slingshots happen.
-      const pos = worldPosition(target);
-      const dx = state.ship.x - pos.x;
-      const dy = state.ship.y - pos.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      const standoff = target.radius + 55;
-      const tx = pos.x + (dx / dist) * standoff;
-      const ty = pos.y + (dy / dist) * standoff;
-      thrust = steerTo(state, tx, ty);
-    }
-    state.step(thrust, state.scanner.cooldown <= 0, false, STEP);
-    if (state.ship.hull <= 0) break;
+// Called every step while a staged scene runs.
+export function updateStaged(state, dt) {
+  if (state.shot !== 2) return;
+  const fresh = state.callouts.some((c) => c.text.startsWith('SLINGSHOT!') && c.t < 2.5);
+  if (fresh) return; // the moment is on screen; hold it.
+  if (state.shotTime > 5 + state.shotTries * 5 && state.shotTime < 70) {
+    // No slingshot yet: re-stage from a new approach angle.
+    state.shotTries += 1;
+    const world = state.system.worlds.find((w) => w.name === 'Brindal');
+    placeForSlingshot(state, world, state.shotTries);
+    state.log.unshift(`Slingshot retry ${state.shotTries} — new approach on Brindal.`);
+    state.log.length = Math.min(state.log.length, 5);
   }
-}
-
-/**
- * Set `state` to the named scene and return the screen to draw over it.
- * start: the title over the fresh chart. sling: mid-flight after a slingshot, with
- * discoveries logged. flare: a flare wave mid-sweep. results: the run report for a long
- * run — whatever the autopilot really charted, counted honestly.
- */
-export function stageShot(name, state) {
-  state.reset();
-  // The step function does not advance while the screen is the title, so the staged
-  // scenes run with the play screen live, whatever they draw over it.
-  state.screen = SCREEN_PLAY;
-  if (name === 'sling') {
-    // Play in short bursts until a slingshot callout is fresh on screen (or the run
-    // ends): the shot must show the hook mechanic landing, not just a discovery.
-    for (let played = 0; played < 70; played += 5) {
-      autoplay(state, 5);
-      const fresh = state.callouts.some(
-        (c) => c.text.startsWith('SLINGSHOT!') && state.time - c.at < 2.5,
-      );
-      if (fresh) break;
-      if (state.ship.hull <= 0) break;
-    }
-    return { screen: SCREEN_PLAY };
-  }
-  if (name === 'flare') {
-    // Hurry the first flare along so the wave is mid-chart when the frame is taken.
-    state.flare.timer = 0.5;
-    autoplay(state, FLARE_SECONDS);
-    return { screen: SCREEN_PLAY };
-  }
-  if (name === 'results') {
-    autoplay(state, RESULTS_SECONDS);
-    state.screen = SCREEN_RESULTS;
-    return { screen: SCREEN_RESULTS };
-  }
-  for (let i = 0; i < START_SECONDS / STEP; i += 1) state.step({ x: 0, y: 0 }, false, false, STEP);
-  state.screen = SCREEN_TITLE;
-  return { screen: SCREEN_TITLE };
 }

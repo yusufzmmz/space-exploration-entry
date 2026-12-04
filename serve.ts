@@ -1,54 +1,39 @@
-// A tiny static server for game/ (Node 22, standard library only), so the entry can be
-// played locally without a build step: `node serve.ts` serves game/ on http://localhost:8080.
-// Development convenience only, not a web server for the internet.
-import { createReadStream, statSync } from 'node:fs';
+// LUMENFALL — dev server: serve game/ at http://localhost:8080. One job: static files.
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('./game', import.meta.url)));
-const args = process.argv.slice(2);
-const portIndex = args.indexOf('--port');
-const requested = portIndex === -1 ? 8080 : Number(args[portIndex + 1]);
-const port = Number.isInteger(requested) && requested > 0 && requested < 65536 ? requested : 8080;
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
+const root = join(fileURLToPath(new URL('.', import.meta.url)), 'game');
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
-  '.svg': 'image/svg+xml',
-  '.wav': 'audio/wav',
-  '.mp3': 'audio/mpeg',
-  '.ogg': 'audio/ogg',
-  '.txt': 'text/plain; charset=utf-8',
 };
 
-createServer((request, response) => {
+const server = createServer(async (req, res) => {
   try {
-    const url = new URL(request.url ?? '/', 'http://localhost');
-    let path = decodeURIComponent(url.pathname);
-    if (path === '/') path = '/index.html';
-    const file = resolve(join(root, normalize(path).replace(/^(\.\.[/\\])+/, '')));
-    if (!file.startsWith(root + sep) && file !== root) {
-      response.writeHead(403);
-      response.end('forbidden');
+    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    const file = join(root, path === '/' ? 'index.html' : path);
+    if (!file.startsWith(root)) {
+      res.writeHead(403);
+      res.end('forbidden');
       return;
     }
-    const stat = statSync(file);
-    if (!stat.isFile()) {
-      response.writeHead(404);
-      response.end('not found');
-      return;
-    }
-    response.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
-    createReadStream(file).pipe(response);
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+    res.end(body);
   } catch {
-    response.writeHead(404);
-    response.end('not found');
+    res.writeHead(404);
+    res.end('not found');
   }
-}).listen(port, () => console.log(`STARWARD at http://localhost:${port}`));
+});
+
+server.listen(Number(process.env.PORT || 8080), () => {
+  console.log(`LUMENFALL at http://localhost:${process.env.PORT || 8080}`);
+});

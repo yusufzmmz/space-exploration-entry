@@ -1,105 +1,203 @@
-// The overlays: title, shop, contracts and results. Each one is a panel over the chart, so
-// the game is never hidden behind a menu — the map stays visible, and the numbers stay
-// readable at a glance.
-import { PALETTE } from './config.js';
-import { UPGRADES, cargoValue } from './economy.js';
-import { siteCounts } from './system.js';
+// LUMENFALL — title, results, contracts, shop, pause. One job: screens + panels.
+import { VIEW, UPGRADES, PRICES } from './config.js';
+import { SHIPS } from './ships.js';
+import { MISSIONS, missionProgress } from './missions.js';
+import { RESOURCE_NAMES, cargoValue, cargoUnits, refuelCost } from './economy.js';
+import { chartedCount, worldsCharted } from './system.js';
 
-/** Title: name, hook, scale, ships, modes — everything a first screenshot must carry. */
-export function drawTitle(renderer, state) {
-  const { ctx } = renderer;
-  ctx.fillStyle = 'rgba(5,7,15,0.55)';
-  ctx.fillRect(0, 0, 1280, 720);
-  renderer.panel(290, 84, 700, 470);
-  renderer.text('STARWARD', 640, 150, 54, PALETTE.hud, 'center', '800');
-  renderer.text('12 worlds · 9 ships · 120 sites · 12 contracts · 3 modes', 640, 184, 17, PALETTE.accent, 'center', '700');
-  renderer.text('Burn fuel to go fast, or ride gravity for free —', 640, 222, 16, PALETTE.hud, 'center');
-  renderer.text('the flare clock decides what you can reach.', 640, 246, 16, PALETTE.hud, 'center');
-  renderer.text('YOUR SHIP', 330, 292, 13, PALETTE.hudDim, 'left', '700');
-  const ship = state.ship.def;
-  renderer.text(`${ship.name} — ${ship.role}`, 330, 318, 18, PALETTE.ship, 'left', '700');
-  renderer.text(ship.blurb, 330, 342, 14, PALETTE.log, 'left');
-  renderer.text('← → choose ship · ENTER start · 1 Campaign · 2 Free Roam · 3 Flare Rush', 640, 386, 14, PALETTE.hudDim, 'center');
-  renderer.text('WASD thrust · SPACE brake · Q scan · E dock · M contracts · P pause', 640, 412, 14, PALETTE.hudDim, 'center');
-  renderer.text('Chart all 12 worlds before the third flare. Dock at a station to sell,', 640, 452, 14, PALETTE.hud, 'center');
-  renderer.text('refuel and upgrade. Hide in a world’s shadow when the flare wave comes.', 640, 474, 14, PALETTE.hud, 'center');
-  renderer.text('ENTER — START CHARTING', 640, 524, 18, PALETTE.good, 'center', '800');
-  renderer.text(`Best chart: ${state.best} sites`, 640, 548, 12, PALETTE.hudDim, 'center');
+export function drawTitle(ctx, state) {
+  ctx.fillStyle = 'rgba(4,7,18,0.88)';
+  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 64px monospace';
+  ctx.fillText('LUMENFALL', 640, 130);
+  ctx.fillStyle = '#e8ecff';
+  ctx.font = '20px monospace';
+  ctx.fillText('12 worlds · 9 ships · 120 sites · 12 contracts · 3 modes', 640, 168);
+  ctx.fillStyle = '#7fe0ff';
+  ctx.font = 'italic 17px monospace';
+  ctx.fillText('Burn fuel to go fast, or ride gravity for free —', 640, 202);
+  ctx.fillText('the flare clock decides what you can reach.', 640, 226);
+
+  // Mode select: boxes tall enough to hold label + description inside.
+  const modes = [
+    { id: 'campaign', label: '1 — CAMPAIGN', desc: 'Chart all 12 worlds before the 3rd flare' },
+    { id: 'roam', label: '2 — FREE ROAM', desc: 'No flares. Just the chart and your fuel' },
+    { id: 'rush', label: '3 — FLARE RUSH', desc: '3:00 time trial — chart as many sites as you can' },
+  ];
+  modes.forEach((m, i) => {
+    const y = 262 + i * 58;
+    const sel = state.selectedMode === m.id;
+    ctx.fillStyle = sel ? 'rgba(255,209,102,0.16)' : 'rgba(20,28,56,0.7)';
+    ctx.fillRect(340, y - 28, 600, 48);
+    ctx.strokeStyle = sel ? '#ffd166' : '#3a4a7a';
+    ctx.strokeRect(340, y - 28, 600, 48);
+    ctx.fillStyle = sel ? '#ffd166' : '#e8ecff';
+    ctx.font = 'bold 16px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(m.label, 360, y - 2);
+    ctx.fillStyle = '#9fb2e8';
+    ctx.font = '13px monospace';
+    ctx.fillText(m.desc, 360, y + 16);
+  });
+
+  // Ship select strip.
+  ctx.fillStyle = '#e8ecff';
+  ctx.font = 'bold 14px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('SHIP — click to choose, ← → to browse', 640, 452);
+  const ship = SHIPS[state.selectedShip];
+  ctx.fillStyle = ship.color;
+  ctx.font = 'bold 22px monospace';
+  ctx.fillText(`◄ ${ship.name} ►`, 640, 486);
+  ctx.fillStyle = '#9fb2e8';
+  ctx.font = '13px monospace';
+  ctx.fillText(`${ship.desc}  Thrust ${ship.thrust} · Tank ${ship.tank} · Scan ${ship.scan} · Cargo ${ship.cargo}`, 640, 510);
+
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 18px monospace';
+  ctx.fillText('ENTER — START CHARTING', 640, 566);
+  ctx.fillStyle = '#9fb2e8';
+  ctx.font = '13px monospace';
+  ctx.fillText('WASD / arrows thrust · SPACE brake · Q scan · E dock · click a world to plot a route', 640, 596);
+  ctx.fillText('Find shelter behind a world when the flare wave comes. Sell cargo at stations.', 640, 618);
+  ctx.fillStyle = '#5a6a9a';
+  ctx.font = '11px monospace';
+  ctx.fillText('A game of fuel, gravity and timing. All art, sound and names are original.', 640, 660);
 }
 
-/** Shop at a docked station: sell cargo, buy fuel, buy upgrades. */
-export function drawShop(renderer, state) {
-  const { ctx } = renderer;
-  const { hold, ship } = state;
-  ctx.fillStyle = 'rgba(5,7,15,0.6)';
-  ctx.fillRect(0, 0, 1280, 720);
-  renderer.panel(390, 90, 500, 480);
-  const station = ship.docked ? ship.docked.station : 'Station';
-  renderer.text(station.toUpperCase(), 640, 140, 26, PALETTE.hud, 'center', '800');
-  renderer.text('Sell cargo · refuel · upgrade — then fly on.', 640, 168, 14, PALETTE.hudDim, 'center');
-  renderer.mono(`Credits ◈ ${hold.credits}`, 430, 210, 16, PALETTE.accent);
-  renderer.mono(`Cargo value ◈ ${cargoValue(hold.cargo)}  (1 sell all)`, 430, 238, 15, PALETTE.hud);
-  renderer.mono(`Fuel ${Math.round(ship.fuel)}/${hold.maxFuel}  (2 buy fuel, 2 cr each)`, 430, 266, 15, PALETTE.hud);
-  renderer.text('UPGRADES', 430, 310, 13, PALETTE.hudDim, 'left', '700');
+export function drawResults(ctx, state) {
+  ctx.fillStyle = 'rgba(4,7,18,0.9)';
+  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  ctx.textAlign = 'center';
+  const r = state.results || { reason: 'done', headline: 'RUN REPORT', sub: '' };
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 40px monospace';
+  ctx.fillText('RUN REPORT', 640, 110);
+  ctx.fillStyle = '#e8ecff';
+  ctx.font = 'bold 20px monospace';
+  ctx.fillText(r.headline, 640, 148);
+  ctx.fillStyle = '#9fb2e8';
+  ctx.font = '15px monospace';
+  ctx.fillText(r.sub, 640, 176);
+
+  const stars = state.missionState.reduce((n, m) => n + (m.stars || 0), 0);
+  const mm = String(Math.floor(state.time / 60)).padStart(2, '0');
+  const ss = String(Math.floor(state.time % 60)).padStart(2, '0');
+  const rows = [
+    ['Sites charted', `${chartedCount(state.system)}/120`],
+    ['Worlds reached', `${worldsCharted(state.system)}/12`],
+    ['Contracts done', `${state.missionState.filter((m) => m.done).length}/12`],
+    ['Stars earned', `★ ${stars}/36`],
+    ['Credits', `◈ ${state.credits}`],
+    ['Fuel burned', `${Math.round(state.stats.fuelUsed)}`],
+    ['Time', `${mm}:${ss}`],
+  ];
+  ctx.font = '17px monospace';
+  rows.forEach(([label, value], i) => {
+    const y = 226 + i * 30;
+    ctx.fillStyle = '#9fb2e8';
+    ctx.textAlign = 'right';
+    ctx.fillText(label, 560, y);
+    ctx.fillStyle = '#e8ecff';
+    ctx.textAlign = 'left';
+    ctx.fillText(value, 600, y);
+  });
+
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 15px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('WHAT WAS FOUND', 640, 462);
+  ctx.fillStyle = '#dfe6ff';
+  ctx.font = '13px monospace';
+  const found = state.log.filter((l) => l.startsWith('Found ')).slice(0, 8);
+  if (found.length === 0) found.push('Nothing charted yet — the chart stays blank.');
+  found.forEach((line, i) => ctx.fillText(line.slice(0, 78), 640, 488 + i * 20));
+  ctx.fillStyle = '#9fb2e8';
+  ctx.font = '14px monospace';
+  ctx.fillText('ENTER — chart again', 640, 668);
+}
+
+export function drawContracts(ctx, state) {
+  ctx.fillStyle = 'rgba(4,7,18,0.96)';
+  ctx.fillRect(300, 60, 680, 600);
+  ctx.strokeStyle = '#ffd166';
+  ctx.strokeRect(300, 60, 680, 600);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 18px monospace';
+  ctx.fillText('CONTRACTS — 12', 330, 96);
+  ctx.fillStyle = '#9fb2e8';
+  ctx.font = '12px monospace';
+  ctx.fillText('M — close · complete a contract by charting or delivering at its world', 330, 116);
+  MISSIONS.forEach((m, i) => {
+    const y = 142 + i * 40;
+    const ms = state.missionState[m.id];
+    const prog = missionProgress(state, m);
+    ctx.fillStyle = ms.done ? '#7fe0a8' : '#e8ecff';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText(`${ms.done ? '✓' : '○'} ${m.name}`, 330, y);
+    ctx.fillStyle = '#9fb2e8';
+    ctx.font = '12px monospace';
+    const need = m.kind === 'chart' ? `${prog.have}/${prog.need} sites on ${m.world}` : `${prog.have}/${prog.need} ${RESOURCE_NAMES[m.resource]} → ${m.world}`;
+    ctx.fillText(need, 330, y + 16);
+    ctx.fillStyle = '#ffd166';
+    ctx.textAlign = 'right';
+    ctx.fillText(ms.done ? `★${ms.stars} · ◈${m.reward}` : `◈${m.reward} · ${m.limit}s`, 950, y);
+    ctx.textAlign = 'left';
+  });
+}
+
+export function drawShop(ctx, state) {
+  const world = state.system.worlds[state.docked];
+  if (!world) return;
+  ctx.fillStyle = 'rgba(4,7,18,0.94)';
+  ctx.fillRect(330, 90, 620, 520);
+  ctx.strokeStyle = '#7fe0a8';
+  ctx.strokeRect(330, 90, 620, 520);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#7fe0a8';
+  ctx.font = 'bold 20px monospace';
+  ctx.fillText(`${world.name.toUpperCase()} STATION`, 360, 128);
+  ctx.fillStyle = '#e8ecff';
+  ctx.font = '14px monospace';
+  ctx.fillText(`Credits ◈${state.credits} · Cargo ◈${cargoValue(state.cargo)} (${cargoUnits(state.cargo)} units)`, 360, 154);
+  ctx.fillText(`Fuel ${Math.round(state.ship.fuel)}/${state.ship.tank} · Hull ${Math.round(state.ship.hull)}% (repaired on dock)`, 360, 176);
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('SELL CARGO — press 1', 360, 214);
+  ctx.fillStyle = '#9fb2e8';
+  ctx.font = '13px monospace';
+  ctx.fillText(`He-3 ${state.cargo.he3} × ◈${PRICES.he3} · Fe ${state.cargo.ferrite} × ◈${PRICES.ferrite} · Xe ${state.cargo.xeno} × ◈${PRICES.xeno}`, 360, 236);
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText(`REFUEL — press 2  (◈${refuelCost(state)})`, 360, 272);
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('UPGRADES', 360, 312);
   UPGRADES.forEach((up, i) => {
-    const owned = hold.upgrades.includes(up.id);
-    const y = 340 + i * 32;
-    renderer.mono(`[${3 + i}] ${up.name} — ${up.text}`, 430, y, 15, owned ? PALETTE.good : PALETTE.hud);
-    renderer.mono(owned ? 'OWNED' : `◈ ${up.cost}`, 850, y, 15, owned ? PALETTE.good : PALETTE.accent, 'right');
+    const owned = state.upgrades.includes(up.id);
+    const y = 340 + i * 34;
+    ctx.fillStyle = owned ? '#7fe0a8' : '#e8ecff';
+    ctx.font = '13px monospace';
+    ctx.fillText(`${3 + i} — ${up.name} ${owned ? '(installed)' : `◈${up.cost}`}`, 360, y);
+    ctx.fillStyle = '#9fb2e8';
+    ctx.fillText(up.desc, 560, y);
   });
-  renderer.text('E or ESC — leave the station', 640, 530, 14, PALETTE.hudDim, 'center');
+  ctx.fillStyle = '#9fb2e8';
+  ctx.font = '13px monospace';
+  ctx.fillText('E — undock · click a world to plot a route from here', 360, 560);
 }
 
-/** Contracts list: twelve named jobs, their stars, and what is left to do. */
-export function drawMissions(renderer, state) {
-  const { ctx } = renderer;
-  ctx.fillStyle = 'rgba(5,7,15,0.6)';
-  ctx.fillRect(0, 0, 1280, 720);
-  renderer.panel(340, 60, 600, 600);
-  renderer.text('CONTRACTS', 640, 104, 26, PALETTE.hud, 'center', '800');
-  renderer.text('Twelve jobs. Three stars each. Finish one, get paid, keep charting.', 640, 130, 14, PALETTE.hudDim, 'center');
-  state.missions.forEach((m, i) => {
-    const y = 164 + i * 38;
-    const stars = '★'.repeat(m.stars) + '☆'.repeat(3 - m.stars);
-    renderer.text(m.name, 370, y, 16, m.done ? PALETTE.good : PALETTE.hud, 'left', '700');
-    renderer.text(m.text, 370, y + 16, 12, PALETTE.log, 'left');
-    renderer.mono(`${stars}  ◈ ${m.reward}`, 910, y + 6, 14, PALETTE.accent, 'right');
-  });
-  renderer.text('M or ESC — back to the chart', 640, 634, 14, PALETTE.hudDim, 'center');
-}
-
-/** Results: the run report — the chart as it stands, the log of what was found, the stars earned. */
-export function drawResults(renderer, state) {
-  const { ctx } = renderer;
-  const { total, found } = siteCounts(state.system);
-  const done = state.missions.filter((m) => m.done).length;
-  const stars = state.missions.reduce((n, m) => n + m.stars, 0);
-  ctx.fillStyle = 'rgba(5,7,15,0.8)';
-  ctx.fillRect(0, 0, 1280, 720);
-  renderer.panel(330, 80, 620, 520);
-  const complete = found === total;
-  renderer.text(complete ? 'CHART COMPLETE' : 'RUN REPORT', 640, 140, 34, complete ? PALETTE.good : PALETTE.accent, 'center', '800');
-  renderer.text(complete ? 'The Aurel system, charted.' : 'The run so far — the chart stays open.', 640, 172, 15, PALETTE.hudDim, 'center');
-  renderer.mono(`Sites charted  ${found}/${total}`, 380, 220, 18, PALETTE.hud);
-  renderer.mono(`Contracts done  ${done}/12`, 380, 250, 18, PALETTE.hud);
-  renderer.mono(`Stars earned  ${stars}/36`, 380, 280, 18, PALETTE.accent);
-  renderer.mono(`Credits banked  ◈ ${state.hold.credits}`, 380, 310, 18, PALETTE.hud);
-  renderer.mono(`Time  ${Math.floor(state.time / 60)}:${String(Math.floor(state.time % 60)).padStart(2, '0')}   Flares weathered  ${state.flare.count}`, 380, 340, 18, PALETTE.hud);
-  renderer.text('WHAT WAS FOUND', 380, 388, 13, PALETTE.hudDim, 'left', '700');
-  const entries = state.log.slice(-8);
-  entries.forEach((entry, i) => {
-    renderer.text(entry.text, 380, 414 + i * 20, 13, PALETTE.log);
-  });
-  renderer.text('ENTER — chart it again', 640, 574, 16, PALETTE.good, 'center', '800');
-}
-
-/** Pause: a quiet panel over a frozen chart. */
-export function drawPaused(renderer) {
-  const { ctx } = renderer;
-  ctx.fillStyle = 'rgba(5,7,15,0.55)';
-  ctx.fillRect(0, 0, 1280, 720);
-  renderer.panel(490, 280, 300, 140);
-  renderer.text('PAUSED', 640, 330, 30, PALETTE.hud, 'center', '800');
-  renderer.text('P — resume · M — contracts', 640, 366, 14, PALETTE.hudDim, 'center');
-  renderer.text('The flare waits for no one.', 640, 392, 13, PALETTE.hudDim, 'center');
+export function drawPaused(ctx) {
+  ctx.fillStyle = 'rgba(4,7,18,0.7)';
+  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 44px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('PAUSED', 640, 360);
+  ctx.fillStyle = '#e8ecff';
+  ctx.font = '16px monospace';
+  ctx.fillText('P — resume', 640, 396);
 }

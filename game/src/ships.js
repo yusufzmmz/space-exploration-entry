@@ -1,55 +1,19 @@
-// Nine ships, each with a job and a trade-off. The roster is the choice before the chart:
-// a fast ship burns fuel to cross the system, a heavy one carries more home, a rider lives
-// off gravity. Every ship is named, and its numbers are on the chart.
+// LUMENFALL — the nine named ships. One job: the fleet catalogue.
 export const SHIPS = [
-  {
-    id: 'kestrel', name: 'Kestrel', role: 'Balanced scout',
-    thrust: 1.0, tank: 100, cargo: 60, scan: 1.0, shield: 1.0,
-    blurb: 'Does everything well, nothing best.',
-  },
-  {
-    id: 'mule', name: 'Mule', role: 'Heavy hauler',
-    thrust: 0.8, tank: 120, cargo: 140, scan: 0.9, shield: 1.2,
-    blurb: 'Carries twice the cargo home.',
-  },
-  {
-    id: 'needle', name: 'Needle', role: 'Fast courier',
-    thrust: 1.45, tank: 70, cargo: 35, scan: 1.0, shield: 0.8,
-    blurb: 'Burns fuel like it hates it.',
-  },
-  {
-    id: 'lantern', name: 'Lantern', role: 'Long-range scanner',
-    thrust: 0.9, tank: 100, cargo: 50, scan: 1.6, shield: 1.0,
-    blurb: 'Sees sites from twice as far.',
-  },
-  {
-    id: 'bulwark', name: 'Bulwark', role: 'Armoured tug',
-    thrust: 0.85, tank: 110, cargo: 80, scan: 0.9, shield: 1.8,
-    blurb: 'Shrugs off rocks and flares.',
-  },
-  {
-    id: 'wisp', name: 'Wisp', role: 'Gravity rider',
-    thrust: 0.95, tank: 85, cargo: 45, scan: 1.1, shield: 0.9, sling: 1.8,
-    blurb: 'Slingshots throw it twice as far.',
-  },
-  {
-    id: 'harvester', name: 'Harvester', role: 'Mining rig',
-    thrust: 0.85, tank: 105, cargo: 100, scan: 1.0, shield: 1.1, yield: 1.5,
-    blurb: 'Pulls half again from every site.',
-  },
-  {
-    id: 'pilgrim', name: 'Pilgrim', role: 'Deep-range tanker',
-    thrust: 0.8, tank: 180, cargo: 60, scan: 1.0, shield: 1.0,
-    blurb: 'A tank big enough for Halcyon and back.',
-  },
-  {
-    id: 'comet', name: 'Comet', role: 'Flare-shielded runner',
-    thrust: 1.1, tank: 95, cargo: 50, scan: 1.0, shield: 2.2,
-    blurb: 'Built to outrun the flare itself.',
-  },
+  { id: 'mothwing', name: 'Mothwing', thrust: 140, tank: 100, scan: 230, cargo: 200, color: '#ffd166', desc: 'Balanced survey cutter. The chart standard.' },
+  { id: 'longspur', name: 'Longspur', thrust: 190, tank: 80, scan: 230, cargo: 140, color: '#7fe0ff', desc: 'Fast courier. Burns fuel like it hates it.' },
+  { id: 'emberlark', name: 'Emberlark', thrust: 115, tank: 130, scan: 200, cargo: 320, color: '#ff9a5a', desc: 'Heavy hauler. Slow, but carries a whole claim.' },
+  { id: 'tidecaller', name: 'Tidecaller', thrust: 130, tank: 110, scan: 310, cargo: 180, color: '#6fe3c1', desc: 'Long-range scanner. Sees sites from far off.' },
+  { id: 'quillhawk', name: 'Quillhawk', thrust: 175, tank: 90, scan: 250, cargo: 160, color: '#e8e8ff', desc: 'Agile courier. Turns on a coin.' },
+  { id: 'dustrunner', name: 'Dustrunner', thrust: 125, tank: 120, scan: 220, cargo: 240, color: '#c9a06a', desc: 'Rugged miner. Built to kiss asteroids.' },
+  { id: 'glimmerwing', name: 'Glimmerwing', thrust: 150, tank: 100, scan: 280, cargo: 170, color: '#ffb3e6', desc: 'Luxury surveyor. Quiet engines, wide eyes.' },
+  { id: 'ironpetrel', name: 'Ironpetrel', thrust: 105, tank: 140, scan: 210, cargo: 300, color: '#9fb2c8', desc: 'Armored freighter. Shrugs off rock strikes.' },
+  { id: 'wisp', name: 'Wisp', thrust: 200, tank: 70, scan: 240, cargo: 110, color: '#f4ff8a', desc: 'Tiny scout. A spark with an engine.' },
 ];
 
-/** A ship by id; Kestrel when nothing is chosen yet. */
 export function shipById(id) {
-  return SHIPS.find((s) => s.id === id) ?? SHIPS[0];
+  return SHIPS.find((s) => s.id === id) || SHIPS[0];
 }
+
+// The ship every new run starts in.
+export const STARTER_SHIP_ID = 'mothwing';

@@ -1,193 +1,106 @@
-// The Aurel system: one star, twelve named worlds on fixed rings, two asteroid belts, and
-// 120 named sites — ten on each world. A site is a place worth reaching: scanning near its
-// world reveals it, logs it, and pays its resource. Outer worlds pay better, so the map
-// rewards going further. Every name here is original to this game.
-import { ASTEROIDS, STAR } from './config.js';
+// LUMENFALL — the chart: 12 named worlds, 120 named sites, 2 asteroid belts.
+// One job: build the whole system from a fixed seed so every run matches.
+import { mulberry32, range, clamp } from './random.js';
+import { STAR } from './config.js';
 
-// [name, kind, resource, amount] — kinds: wreck, ruin, outpost, vent, crater, cave, ridge,
-// field, spring, cache. Resources: helium, ferrite, xenocrystal.
-const WORLDS = [
-  {
-    name: 'Cindral', kind: 'Scorched rock', color: '#d86a3c', orbit: 82, radius: 13,
-    blurb: 'Glass deserts under a white sun.',
-    sites: [
-      ['Ash Flats', 'field', 'ferrite', 30], ['Glass Dunes', 'ridge', 'ferrite', 25],
-      ['Ember Vent', 'vent', 'helium', 35], ['Sunken Forge', 'ruin', 'ferrite', 40],
-      ['Cinder Ridge', 'ridge', 'ferrite', 20], ['Mirror Lake', 'spring', 'helium', 30],
-      ['Scorched Abbey', 'ruin', 'xenocrystal', 12], ['Furnace Pit', 'vent', 'helium', 45],
-      ['Obsidian Field', 'field', 'ferrite', 35], ['First Landing Wreck', 'wreck', 'xenocrystal', 15],
-    ],
-  },
-  {
-    name: 'Vessa', kind: 'Dust desert', color: '#e0a458', orbit: 106, radius: 15,
-    blurb: 'A sea of dunes that never settles.',
-    sites: [
-      ['Dune Sea', 'field', 'ferrite', 30], ['Salt Pan', 'field', 'helium', 25],
-      ['Buried Convoy', 'wreck', 'ferrite', 40], ['Oasis Well', 'spring', 'helium', 35],
-      ['Wind Carved Arch', 'ridge', 'ferrite', 20], ['Old Caravan Post', 'outpost', 'ferrite', 30],
-      ['Sandfall Canyon', 'crater', 'helium', 30], ['Mirage Relay', 'outpost', 'xenocrystal', 12],
-      ['Dust Observatory', 'outpost', 'helium', 25], ['Rust Hulk', 'wreck', 'ferrite', 45],
-    ],
-  },
-  {
-    name: 'Thale', kind: 'Ocean world', color: '#3f8fd2', orbit: 130, radius: 17,
-    blurb: 'One ocean, no shore in sight.',
-    sites: [
-      ['Coral Shelf', 'field', 'helium', 30], ['Deep Trench', 'crater', 'xenocrystal', 14],
-      ['Kelp Forest', 'field', 'ferrite', 25], ['Tide Lock Station', 'outpost', 'helium', 35],
-      ['Sunken City', 'ruin', 'ferrite', 40], ['Storm Eye', 'vent', 'helium', 30],
-      ['Pearl Beds', 'field', 'ferrite', 30], ['Whale Song Buoy', 'outpost', 'helium', 25],
-      ['Salt Spire', 'ridge', 'xenocrystal', 12], ['Harbor Wreck', 'wreck', 'ferrite', 45],
-    ],
-  },
-  {
-    name: 'Brume', kind: 'Cloud giant', color: '#c9a7d8', orbit: 154, radius: 22,
-    blurb: 'Storms the size of continents.',
-    sites: [
-      ['Cloud Deck', 'field', 'helium', 40], ['Storm Cell', 'vent', 'helium', 45],
-      ['Floating Refinery', 'outpost', 'helium', 35], ['Gas Siphon', 'vent', 'helium', 50],
-      ['Lightning Farm', 'outpost', 'helium', 30], ['Sky Anchor', 'outpost', 'ferrite', 30],
-      ['Nimbus Farm', 'field', 'helium', 35], ['Pressure Lab', 'outpost', 'xenocrystal', 14],
-      ['Wind Shepherd', 'outpost', 'helium', 25], ['Lost Balloon', 'wreck', 'ferrite', 40],
-    ],
-  },
-  {
-    name: 'Ivo', kind: 'Ice world', color: '#bfe3f2', orbit: 178, radius: 15,
-    blurb: 'Glaciers that sing when the wind moves.',
-    sites: [
-      ['Glacier Maw', 'crater', 'helium', 35], ['Frozen Falls', 'ridge', 'helium', 30],
-      ['Ice Cathedral', 'cave', 'xenocrystal', 14], ['Whiteout Pass', 'ridge', 'ferrite', 25],
-      ['Cryo Vault', 'cache', 'xenocrystal', 16], ['Snow Blind Ridge', 'ridge', 'ferrite', 30],
-      ['Blue Crevasse', 'cave', 'helium', 40], ['Frost Garden', 'field', 'helium', 30],
-      ['Old Icebreaker', 'wreck', 'ferrite', 45], ['Aurora Spire', 'ridge', 'helium', 35],
-    ],
-  },
-  {
-    name: 'Karg', kind: 'Volcanic', color: '#e2483d', orbit: 202, radius: 14,
-    blurb: 'The ground is still being made.',
-    sites: [
-      ['Magma River', 'vent', 'helium', 40], ['Ember Vent', 'vent', 'helium', 45],
-      ['Obsidian Flow', 'field', 'ferrite', 35], ['Caldera Rim', 'crater', 'ferrite', 30],
-      ['Sulfur Pools', 'spring', 'helium', 35], ['Lava Tube', 'cave', 'xenocrystal', 15],
-      ['Ashen Chapel', 'ruin', 'xenocrystal', 13], ['Forge Spire', 'ridge', 'ferrite', 40],
-      ['Cinder Quarry', 'field', 'ferrite', 35], ['Smoke Stack', 'vent', 'helium', 30],
-    ],
-  },
-  {
-    name: 'Nym', kind: 'Jungle world', color: '#4fae62', orbit: 226, radius: 16,
-    blurb: 'A canopy with no floor.',
-    sites: [
-      ['Canopy Walk', 'outpost', 'ferrite', 30], ['Root Maze', 'cave', 'helium', 30],
-      ['Spore Glade', 'field', 'xenocrystal', 14], ['Vine Bridge', 'ridge', 'ferrite', 25],
-      ['Emerald Pool', 'spring', 'helium', 35], ['Howler Roost', 'field', 'ferrite', 30],
-      ['Thorn Thicket', 'field', 'ferrite', 35], ['Moss Temple', 'ruin', 'xenocrystal', 15],
-      ['Firefly Field', 'field', 'helium', 30], ['Ancient Grove', 'field', 'ferrite', 40],
-    ],
-  },
-  {
-    name: 'Ostral', kind: 'Ringed giant', color: '#e8c97a', orbit: 250, radius: 24,
-    blurb: 'A crown of ice a thousand kilometres wide.',
-    sites: [
-      ['Ring Shepherd', 'outpost', 'helium', 40], ['Ice Shard Field', 'field', 'helium', 45],
-      ['Shepherd Moonlet', 'crater', 'ferrite', 30], ['Ring Gap Station', 'outpost', 'helium', 35],
-      ['Dust Arc', 'field', 'ferrite', 35], ['Halo Observatory', 'outpost', 'xenocrystal', 16],
-      ['Pebble Storm', 'field', 'helium', 30], ['Crown Debris', 'wreck', 'ferrite', 45],
-      ['Banded Clouds', 'field', 'helium', 40], ['Ring Diver Wreck', 'wreck', 'xenocrystal', 14],
-    ],
-  },
-  {
-    name: 'Pyrr', kind: 'Ash world', color: '#8a8f98', orbit: 270, radius: 14,
-    blurb: 'Grey, quiet, and full of old things.',
-    sites: [
-      ['Grey Wastes', 'field', 'ferrite', 35], ['Fallen Spire', 'ruin', 'ferrite', 40],
-      ['Ashen Field', 'field', 'helium', 30], ['Silent City', 'ruin', 'xenocrystal', 16],
-      ['Bone Yard', 'field', 'ferrite', 30], ['Cinder Veil', 'ridge', 'helium', 35],
-      ['Hollow Hill', 'crater', 'ferrite', 25], ['Dust Archive', 'cache', 'xenocrystal', 18],
-      ['Pale Monument', 'ruin', 'ferrite', 35], ['Last Beacon', 'outpost', 'helium', 40],
-    ],
-  },
-  {
-    name: 'Selka', kind: 'Frozen moon', color: '#dfe8f5', orbit: 288, radius: 12,
-    blurb: 'Winter that never ends.',
-    sites: [
-      ['Frostbite Ridge', 'ridge', 'helium', 40], ['Mirror Plain', 'field', 'helium', 35],
-      ['Ice Cave', 'cave', 'xenocrystal', 16], ['Frozen Lake', 'spring', 'helium', 45],
-      ['Pale Aurora', 'field', 'helium', 35], ['Snowfield Cache', 'cache', 'xenocrystal', 18],
-      ['Old Relay', 'outpost', 'ferrite', 30], ['Crystal Grotto', 'cave', 'xenocrystal', 20],
-      ['Winter Chapel', 'ruin', 'ferrite', 35], ['Far Watch', 'outpost', 'helium', 40],
-    ],
-  },
-  {
-    name: 'Umbra', kind: 'Dark world', color: '#6a5f8a', orbit: 306, radius: 15,
-    blurb: 'The far side never sees the sun.',
-    sites: [
-      ['Night Side', 'field', 'ferrite', 35], ['Shadow Vale', 'crater', 'helium', 40],
-      ['Eclipse Point', 'ridge', 'xenocrystal', 18], ['Dark Observatory', 'outpost', 'helium', 35],
-      ['Void Well', 'crater', 'xenocrystal', 20], ['Black Glass Plain', 'field', 'ferrite', 40],
-      ['Umbral Gate', 'ruin', 'xenocrystal', 16], ['Silent Array', 'outpost', 'helium', 45],
-      ['Night Bloom', 'field', 'helium', 35], ['Far Lantern', 'outpost', 'ferrite', 30],
-    ],
-  },
-  {
-    name: 'Halcyon', kind: 'Garden world', color: '#6fd68a', orbit: 324, radius: 18,
-    blurb: 'The prize at the edge of the chart.',
-    sites: [
-      ['Green Terraces', 'field', 'helium', 45], ['Silver River', 'spring', 'helium', 40],
-      ['Dawn Meadow', 'field', 'xenocrystal', 20], ['Sky Garden', 'field', 'helium', 45],
-      ['Harbor Lights', 'outpost', 'ferrite', 35], ['Old Orchard', 'field', 'ferrite', 40],
-      ['Beacon Hill', 'ridge', 'xenocrystal', 18], ['Quiet Shore', 'field', 'helium', 40],
-      ['Star Orchard', 'field', 'xenocrystal', 22], ['First Colony', 'outpost', 'helium', 50],
-    ],
-  },
+const WORLD_DEFS = [
+  { name: 'Virelle', orbit: 96, angle: -0.6, radius: 20, color: '#4ecb8f', kind: 'garden world' },
+  { name: 'Ostran', orbit: 118, angle: 1.1, radius: 16, color: '#d97b4f', kind: 'rust desert' },
+  { name: 'Kethra', orbit: 142, angle: 2.4, radius: 14, color: '#bfe8ff', kind: 'ice world' },
+  { name: 'Solmire', orbit: 164, angle: -2.2, radius: 17, color: '#7fae5a', kind: 'swamp world' },
+  { name: 'Brindal', orbit: 186, angle: 0.4, radius: 19, color: '#5da85a', kind: 'forest world' },
+  { name: 'Nyxara', orbit: 208, angle: 2.9, radius: 15, color: '#6b6f8f', kind: 'basalt world' },
+  { name: 'Pellion', orbit: 230, angle: -1.4, radius: 16, color: '#c9a7ff', kind: 'crystal world' },
+  { name: 'Zorath', orbit: 252, angle: 1.8, radius: 18, color: '#ff7a3c', kind: 'volcanic world' },
+  { name: 'Iverna', orbit: 274, angle: -2.8, radius: 15, color: '#e8f4ff', kind: 'tundra world' },
+  { name: 'Tarnok', orbit: 296, angle: 0.9, radius: 24, color: '#e0b25a', kind: 'ringed giant' },
+  { name: 'Luthra', orbit: 318, angle: 2.1, radius: 18, color: '#3fa8d8', kind: 'ocean world' },
+  { name: 'Ondine', orbit: 340, angle: -0.2, radius: 14, color: '#a8c8e8', kind: 'mist world' },
 ];
 
-/** Build the live system from a seed: planet angles, site markers, asteroid belts. */
-export function buildSystem(random) {
-  const worlds = WORLDS.map((w, i) => {
-    const angle = random.range(0, Math.PI * 2);
-    const speed = (i % 2 === 0 ? 1 : -1) * random.range(0.02, 0.05) * (324 / w.orbit);
-    return {
-      ...w,
-      angle,
-      speed,
-      station: `${w.name} Station`,
-      sites: w.sites.map(([name, kind, resource, amount], j) => ({
-        name: `${w.name} — ${name}`,
-        short: name,
-        kind,
-        resource,
-        amount,
-        found: false,
-        // Marker angle around the world, for the chart's site dots.
-        marker: (j / w.sites.length) * Math.PI * 2,
-      })),
-    };
+// Ten named sites per world, each with its resource. Names are written out, not generated.
+const SITE_NAMES = {
+  Virelle: ['Verdant Shelf', 'Lumen Grove', 'Spore Hollow', 'Fern Canyon', 'Dew Basin', 'Pollen Drift', 'Moss Terrace', 'Bloom Cavern', 'Vine Arch', 'Seed Vault'],
+  Ostran: ['Rust Flats', 'Ember Dune', 'Copper Gulch', 'Iron Mesa', 'Dust Bowl', 'Cinder Ridge', 'Ochre Basin', 'Scorched Shelf', 'Kiln Hollow', 'Red Wastes'],
+  Kethra: ['Frost Shelf', 'Glaze Cavern', 'Snowfield', 'Ice Spire', 'White Hollow', 'Frozen Lake', 'Crystal Drift', 'Pale Ridge', 'Hoarfrost Field', 'Winter Gate'],
+  Solmire: ['Bog Light', 'Mire Pool', 'Reed Bank', 'Silt Hollow', 'Frog Chorus', 'Peat Shelf', 'Mist Fen', 'Algae Bloom', 'Root Maze', 'Murk Hollow'],
+  Brindal: ['Canopy Gap', 'Bark Hollow', 'Leaf Fall', 'Acorn Vault', 'Timberline', 'Grove Heart', 'Sapling Row', 'Thorn Thicket', 'Wood Hollow', 'Fern Hollow'],
+  Nyxara: ['Basalt Plain', 'Obsidian Field', 'Black Glass', 'Ashen Shelf', 'Cinder Court', 'Umbral Hollow', 'Dark Ridge', 'Coal Seam', 'Shadow Basin', 'Night Quarry'],
+  Pellion: ['Quartz Field', 'Prism Shelf', 'Gem Hollow', 'Shard Spire', 'Crystal Garden', 'Facet Ridge', 'Opal Basin', 'Lattice Cave', 'Sparkle Drift', 'Geode Hollow'],
+  Zorath: ['Magma Vent', 'Lava Flow', 'Ash Cloud', 'Cinder Peak', 'Ember Pool', 'Sulfur Shelf', 'Basalt Flow', 'Fire Hollow', 'Smoke Vent', 'Molten Shelf'],
+  Iverna: ['Tundra Plain', 'Snow Drift', 'Ice Field', 'Frozen Shelf', 'Whiteout', 'Glacier Toe', 'Permafrost', 'Cold Hollow', 'Snow Shelf', 'Winter Field'],
+  Tarnok: ['Ring Gap', 'Storm Eye', 'Cloud Deck', 'Gas Well', 'Band Shelf', 'Vortex', 'Ammonia Sea', 'Ringlet', 'Shepherd Moon', 'Storm Shelf'],
+  Luthra: ['Coral Shelf', 'Tide Pool', 'Wave Hollow', 'Deep Trench', 'Kelp Forest', 'Foam Line', 'Salt Flat', 'Lagoon', 'Reef Crest', 'Blue Hollow'],
+  Ondine: ['Mist Bank', 'Fog Hollow', 'Vapor Shelf', 'Cloud Pool', 'Dew Field', 'Haze Ridge', 'Vapor Vent', 'Misty Shelf', 'Fog Bank', 'Cloud Hollow'],
+};
+
+const SITE_RESOURCES = ['he3', 'ferrite', 'xeno', 'he3', 'ferrite', 'xeno', 'he3', 'ferrite', 'xeno', 'he3'];
+
+export function buildSystem(seed) {
+  const rng = mulberry32(seed);
+  const worlds = WORLD_DEFS.map((def, wi) => {
+    const x = STAR.x + Math.cos(def.angle) * def.orbit;
+    const y = STAR.y + Math.sin(def.angle) * def.orbit * 0.92;
+    return { id: wi, ...def, x, y, station: true, visited: false };
   });
-  const asteroids = [];
-  for (const belt of ASTEROIDS.belts) {
-    for (let i = 0; i < belt.count; i += 1) {
-      asteroids.push({
-        orbit: belt.orbit + random.range(-8, 8),
-        angle: random.range(0, Math.PI * 2),
-        speed: random.range(0.03, 0.07) * (belt.orbit > 250 ? -1 : 1),
-        radius: random.range(ASTEROIDS.minRadius, ASTEROIDS.maxRadius),
+
+  const sites = [];
+  worlds.forEach((world) => {
+    const names = SITE_NAMES[world.name];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + range(rng, -0.2, 0.2);
+      const d = world.radius + range(rng, 16, 42);
+      sites.push({
+        id: sites.length,
+        worldId: world.id,
+        world: world.name,
+        name: names[i],
+        resource: SITE_RESOURCES[i],
+        x: clamp(world.x + Math.cos(a) * d, 8, 1272),
+        y: clamp(world.y + Math.sin(a) * d, 42, 712),
+        charted: false,
       });
     }
+  });
+
+  // Two asteroid belts: one between Kethra and Solmire, one beyond Pellion.
+  const belts = [
+    { orbit: 153, count: 42, rocks: [] },
+    { orbit: 241, count: 48, rocks: [] },
+  ];
+  belts.forEach((belt) => {
+    for (let i = 0; i < belt.count; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = belt.orbit + range(rng, -9, 9);
+      belt.rocks.push({
+        x: STAR.x + Math.cos(a) * d,
+        y: STAR.y + Math.sin(a) * d * 0.92,
+        r: range(rng, 4, 9),
+        spin: range(rng, -1, 1),
+      });
+    }
+  });
+
+  const starfield = [];
+  for (let i = 0; i < 220; i++) {
+    starfield.push({ x: rng() * 1280, y: rng() * 720, r: range(rng, 0.5, 1.8), tw: range(rng, 0, Math.PI * 2) });
   }
-  return { star: { ...STAR, name: 'Aurel' }, worlds, asteroids };
+
+  return { worlds, sites, belts, starfield };
 }
 
-/** A world's current position on its ring. */
-export function worldPosition(world) {
-  return {
-    x: STAR.x + Math.cos(world.angle) * world.orbit,
-    y: STAR.y + Math.sin(world.angle) * world.orbit,
-  };
+export function worldById(system, id) {
+  return system.worlds[id];
 }
 
-/** Total sites across the system (120), and how many are found. */
-export function siteCounts(system) {
-  const total = system.worlds.reduce((n, w) => n + w.sites.length, 0);
-  const found = system.worlds.reduce((n, w) => n + w.sites.filter((s) => s.found).length, 0);
-  return { total, found };
+export function sitesOfWorld(system, worldId) {
+  return system.sites.filter((s) => s.worldId === worldId);
+}
+
+export function chartedCount(system) {
+  return system.sites.filter((s) => s.charted).length;
+}
+
+export function worldsCharted(system) {
+  return system.worlds.filter((w) => sitesOfWorld(system, w.id).some((s) => s.charted)).length;
 }

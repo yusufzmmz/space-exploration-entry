@@ -1,140 +1,211 @@
-// Motion: thrust with visible drift, a world's gravity bending the route, a free slingshot
-// when the ship skims a world's edge, rock impacts, and docking at a station. Fuel only
-// burns while thrusting — coasting and slingshots are free, which is the whole decision.
-import { DOCK, GRAVITY, SHIP, STEP } from './config.js';
-import { worldPosition } from './system.js';
+// LUMENFALL — thrust, drift, gravity, slingshot, collisions, docking.
+// One job: move the ship and resolve what it hits.
+import { GRAVITY, HULL, STAR, FUEL, WRAP } from './config.js';
+import { damageScale } from './economy.js';
 
-/** Step the ship one fixed step. `thrust` is {x, y} in -1..1; returns events that happened. */
-export function stepShip(ship, system, thrust, dt) {
-  const events = [];
-  const engine = ship.engine ?? 1;
-  const thrusting = (thrust.x !== 0 || thrust.y !== 0) && ship.fuel > 0;
-  if (thrusting) {
-    const len = Math.hypot(thrust.x, thrust.y) || 1;
-    ship.vx += (thrust.x / len) * SHIP.thrust * engine * dt;
-    ship.vy += (thrust.y / len) * SHIP.thrust * engine * dt;
-    ship.fuel = Math.max(0, ship.fuel - SHIP.burnRate * dt);
-    ship.flame = 1;
+export function dist(ax, ay, bx, by) {
+  return Math.hypot(ax - bx, ay - by);
+}
+
+function applyGravity(ship, x, y, mass, dt) {
+  const dx = x - ship.x;
+  const dy = y - ship.y;
+  const d2 = dx * dx + dy * dy;
+  const d = Math.sqrt(d2) || 1;
+  const pull = Math.min(mass / Math.max(d2, 400), 260);
+  ship.vx += (dx / d) * pull * dt;
+  ship.vy += (dy / d) * pull * dt;
+}
+
+export function stepShip(state, dt, input) {
+  const ship = state.ship;
+  if (state.docked) {
+    ship.vx = 0;
+    ship.vy = 0;
+    return;
+  }
+  let ax = 0;
+  let ay = 0;
+  if (input.left) ax -= 1;
+  if (input.right) ax += 1;
+  if (input.up) ay -= 1;
+  if (input.down) ay += 1;
+  const manual = ax !== 0 || ay !== 0;
+  if (manual) {
+    state.autopilot = null;
+    const len = Math.hypot(ax, ay);
+    ax /= len;
+    ay /= len;
+    if (ship.fuel > 0) {
+      ship.vx += ax * ship.thrust * dt;
+      ship.vy += ay * ship.thrust * dt;
+      ship.fuel = Math.max(0, ship.fuel - FUEL.burn * dt);
+      state.stats.fuelUsed += FUEL.burn * dt;
+      ship.burning = true;
+      ship.angle = Math.atan2(ay, ax);
+    } else {
+      ship.burning = false;
+    }
+  } else if (state.autopilot) {
+    steerAutopilot(state, dt);
   } else {
-    ship.flame = Math.max(0, ship.flame - dt * 4);
+    ship.burning = false;
   }
-  // Gravity: every world pulls inside its reach, strongest close in.
-  for (const world of system.worlds) {
-    const pos = worldPosition(world);
-    const dx = pos.x - ship.x;
-    const dy = pos.y - ship.y;
-    const dist = Math.hypot(dx, dy) || 1;
-    const reach = world.radius * GRAVITY.reach;
-    if (dist < reach && dist > world.radius + 4) {
-      const pull = GRAVITY.pull * (world.radius / dist) * dt;
-      ship.vx += (dx / dist) * pull;
-      ship.vy += (dy / dist) * pull;
-      // Slingshot: skimming the edge throws the ship onward, free.
-      const slingBand = world.radius * GRAVITY.slingRadius;
-      if (dist < slingBand && ship.slingReady <= 0) {
-        const speed = Math.hypot(ship.vx, ship.vy) || 1;
-        const boost = GRAVITY.slingBoost * (ship.sling ?? 1);
-        ship.vx = (ship.vx / speed) * (speed + boost);
-        ship.vy = (ship.vy / speed) * (speed + boost);
-        ship.slingReady = GRAVITY.slingCooldown;
-        events.push({ type: 'sling', world: world.name, boost: Math.round(boost) });
-      }
-    }
-    // A world is solid: bouncing off it costs hull, with a grace period so one bad
-    // approach cannot shred the ship in a second.
-    ship.bumpCooldown = Math.max(0, (ship.bumpCooldown ?? 0) - dt);
-    if (dist < world.radius + SHIP.radius) {
-      const nx = (ship.x - pos.x) / dist;
-      const ny = (ship.y - pos.y) / dist;
-      ship.x = pos.x + nx * (world.radius + SHIP.radius);
-      ship.y = pos.y + ny * (world.radius + SHIP.radius);
-      const into = ship.vx * nx + ship.vy * ny;
-      if (into < 0) {
-        ship.vx -= 1.6 * into * nx;
-        ship.vy -= 1.6 * into * ny;
-        if (ship.bumpCooldown <= 0) {
-          ship.hull = Math.max(0, ship.hull - 6);
-          ship.bumpCooldown = 1.0;
-          events.push({ type: 'bump', world: world.name });
-        }
-      }
-    }
+  if (input.brake) {
+    ship.vx *= Math.pow(0.12, dt);
+    ship.vy *= Math.pow(0.12, dt);
   }
-  ship.slingReady = Math.max(0, (ship.slingReady ?? 0) - dt);
-  // Drift: velocity decays slowly, so the ship keeps gliding after a burn.
-  const damp = Math.pow(1 - SHIP.damping * 0.25, dt * 60);
-  ship.vx *= damp;
-  ship.vy *= damp;
+
+  applyGravity(ship, STAR.x, STAR.y, GRAVITY.star, dt);
+  for (const world of state.system.worlds) {
+    applyGravity(ship, world.x, world.y, GRAVITY.world, dt);
+  }
+
+  // Soft speed cap for plain thrust; slingshot may push past it.
   const speed = Math.hypot(ship.vx, ship.vy);
-  if (speed > SHIP.maxSpeed) {
-    ship.vx = (ship.vx / speed) * SHIP.maxSpeed;
-    ship.vy = (ship.vy / speed) * SHIP.maxSpeed;
+  if (speed > GRAVITY.maxSpeed && !ship.slinging) {
+    ship.vx *= GRAVITY.maxSpeed / speed;
+    ship.vy *= GRAVITY.maxSpeed / speed;
   }
+  if (ship.slinging) ship.slinging -= dt;
+
   ship.x += ship.vx * dt;
   ship.y += ship.vy * dt;
-  // The chart's edge is a soft wall: the system ends where the chart ends.
-  if (ship.x < 20 || ship.x > 1260 || ship.y < 20 || ship.y > 700) {
-    ship.x = Math.min(1260, Math.max(20, ship.x));
-    ship.y = Math.min(700, Math.max(20, ship.y));
-    ship.vx *= -0.4;
-    ship.vy *= -0.4;
-    events.push({ type: 'edge' });
-  }
-  // Rocks: a hit costs hull and knocks the ship aside. A short grace period after a
-  // hit keeps one belt crossing from shredding the ship outright.
-  ship.rockCooldown = Math.max(0, (ship.rockCooldown ?? 0) - dt);
-  for (const rock of system.asteroids) {
-    const rx = 640 + Math.cos(rock.angle) * rock.orbit;
-    const ry = 360 + Math.sin(rock.angle) * rock.orbit;
-    const dx = ship.x - rx;
-    const dy = ship.y - ry;
-    const dist = Math.hypot(dx, dy);
-    if (dist < rock.radius + SHIP.radius && ship.rockCooldown <= 0) {
-      ship.hull = Math.max(0, ship.hull - SHIP.rockHit);
-      ship.rockCooldown = 1.5;
-      const push = 120 / (dist || 1);
-      ship.vx += dx * push;
-      ship.vy += dy * push;
-      rock.angle += 0.6;
-      events.push({ type: 'rock' });
-    }
-  }
-  // Docking: close and slow near a world counts as docked at its station.
-  ship.docked = null;
-  for (const world of system.worlds) {
-    const pos = worldPosition(world);
-    const dist = Math.hypot(ship.x - pos.x, ship.y - pos.y);
-    if (dist < world.radius + DOCK.radius && speed < 60) {
-      ship.docked = world;
-      ship.vx *= 0.9;
-      ship.vy *= 0.9;
-      break;
-    }
-  }
-  return events;
+  // The chart wraps at the edges: space goes on.
+  if (ship.x < -WRAP) ship.x = 1280 + WRAP;
+  if (ship.x > 1280 + WRAP) ship.x = -WRAP;
+  if (ship.y < -WRAP) ship.y = 720 + WRAP;
+  if (ship.y > 720 + WRAP) ship.y = -WRAP;
+
+  checkWorlds(state, dt);
+  checkRocks(state, dt);
+  checkSlingshot(state, dt);
+
+  ship.trail.push({ x: ship.x, y: ship.y });
+  if (ship.trail.length > 26) ship.trail.shift();
 }
 
-/** Fresh ship state, parked at the first world's station. */
-export function freshShip(shipDef, system) {
-  const home = worldPosition(system.worlds[0]);
-  return {
-    def: shipDef,
-    x: home.x + system.worlds[0].radius + 30,
-    y: home.y,
-    vx: 0,
-    vy: 0,
-    angle: 0,
-    fuel: shipDef.tank,
-    hull: SHIP.hull,
-    flame: 0,
-    slingReady: 0,
-    docked: null,
-    engine: shipDef.thrust,
-    sling: shipDef.sling ?? 1,
-    yield: shipDef.yield ?? 1,
-    scan: shipDef.scan,
-    shield: shipDef.shield,
-  };
+function steerAutopilot(state, dt) {
+  const ship = state.ship;
+  const ap = state.autopilot;
+  const dx = ap.x - ship.x;
+  const dy = ap.y - ship.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 14) {
+    ship.vx *= Math.pow(0.05, dt);
+    ship.vy *= Math.pow(0.05, dt);
+    if (d < 6) state.autopilot = null;
+    return;
+  }
+  const want = Math.min(150, d * 0.9);
+  const tx = (dx / d) * want;
+  const ty = (dy / d) * want;
+  const steer = 2.2;
+  ship.vx += (tx - ship.vx) * steer * dt;
+  ship.vy += (ty - ship.vy) * steer * dt;
+  if (ship.fuel > 0) {
+    ship.fuel = Math.max(0, ship.fuel - 1.1 * dt);
+    state.stats.fuelUsed += 1.1 * dt;
+    ship.burning = true;
+    ship.angle = Math.atan2(ship.vy, ship.vx);
+  } else {
+    ship.burning = false;
+  }
 }
 
-export { STEP };
+function checkSlingshot(state, dt) {
+  const ship = state.ship;
+  for (const world of state.system.worlds) {
+    const d = dist(ship.x, ship.y, world.x, world.y);
+    const inner = world.radius * GRAVITY.slingRadius;
+    const outer = world.radius * GRAVITY.slingReach;
+    const cooled = (state.slingCooldown[world.id] || 0) <= 0;
+    if (d > inner && d < outer && cooled) {
+      const speed = Math.hypot(ship.vx, ship.vy) || 1;
+      ship.vx += (ship.vx / speed) * GRAVITY.slingBoost;
+      ship.vy += (ship.vy / speed) * GRAVITY.slingBoost;
+      ship.slinging = 1.2;
+      state.slingCooldown[world.id] = GRAVITY.slingCooldown;
+      state.callouts.push({ text: `SLINGSHOT! +${GRAVITY.slingBoost} speed around ${world.name}`, t: 0, color: '#7fe0ff' });
+      state.log.unshift(`Slingshot around ${world.name} — free speed.`);
+      state.log.length = Math.min(state.log.length, 5);
+    }
+  }
+  for (const id of Object.keys(state.slingCooldown)) {
+    state.slingCooldown[id] -= dt;
+  }
+}
+
+function checkRocks(state, dt) {
+  const ship = state.ship;
+  if (state.rockGrace > 0) {
+    state.rockGrace -= dt;
+    return;
+  }
+  for (const belt of state.system.belts) {
+    for (const rock of belt.rocks) {
+      if (dist(ship.x, ship.y, rock.x, rock.y) < rock.r + 9) {
+        const dmg = Math.round(HULL.rockHit * damageScale(state));
+        ship.hull = Math.max(0, ship.hull - dmg);
+        ship.vx *= -0.45;
+        ship.vy *= -0.45;
+        state.rockGrace = HULL.rockGrace;
+        state.callouts.push({ text: `ROCK HIT! −${dmg} hull`, t: 0, color: '#ff8a5a' });
+        state.log.unshift(`Rock strike — hull ${ship.hull}%.`);
+        state.log.length = Math.min(state.log.length, 5);
+        return;
+      }
+    }
+  }
+}
+
+function checkWorlds(state, dt) {
+  const ship = state.ship;
+  if (state.bumpGrace > 0) state.bumpGrace -= dt;
+  for (const world of state.system.worlds) {
+    const d = dist(ship.x, ship.y, world.x, world.y);
+    if (d < world.radius + 9) {
+      if (state.bumpGrace <= 0) {
+        // Bounce off, no damage: a soft bump with a cooldown so it cannot repeat.
+        const nx = (ship.x - world.x) / (d || 1);
+        const ny = (ship.y - world.y) / (d || 1);
+        const dot = ship.vx * nx + ship.vy * ny;
+        if (dot < 0) {
+          ship.vx -= 2 * dot * nx;
+          ship.vy -= 2 * dot * ny;
+        }
+        ship.x = world.x + nx * (world.radius + 10);
+        ship.y = world.y + ny * (world.radius + 10);
+        state.bumpGrace = HULL.bumpGrace;
+        state.callouts.push({ text: `BUMP! ${world.name} — no damage`, t: 0, color: '#e8e8ff' });
+      }
+    }
+  }
+}
+
+export function tryDock(state) {
+  const ship = state.ship;
+  if (state.docked) {
+    state.docked = null;
+    state.shopOpen = false;
+    state.log.unshift('Undocked. Engines warm.');
+    state.log.length = Math.min(state.log.length, 5);
+    return 'undocked';
+  }
+  for (const world of state.system.worlds) {
+    if (dist(ship.x, ship.y, world.x, world.y) < world.radius + 60) {
+      state.docked = world.id;
+      ship.vx = 0;
+      ship.vy = 0;
+      ship.x = world.x;
+      ship.y = world.y + world.radius + 30;
+      ship.hull = HULL.max;
+      world.visited = true;
+      state.shopOpen = true;
+      state.log.unshift(`Docked at ${world.name} Station — hull repaired.`);
+      state.log.length = Math.min(state.log.length, 5);
+      return 'docked';
+    }
+  }
+  return 'too-far';
+}

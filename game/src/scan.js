@@ -1,50 +1,47 @@
-// The scan: a pulse that answers. It reaches out from the ship, and the nearest undiscovered
-// site on the nearest world inside its range is revealed — logged, paid in resource, and
-// marked on the chart. Scanning costs time (its cooldown) and a moment of stillness, so it
-// is a choice made at a place, not a button held down.
-import { SCAN } from './config.js';
-import { worldPosition } from './system.js';
+// LUMENFALL — the scan pulse: reveal the nearest site, log the find.
+// One job: scanning and discovery.
+import { SCAN, SITE_YIELD } from './config.js';
+import { RESOURCE_NAMES, cargoRoom } from './economy.js';
 
-/** Fresh scanner: ready to ping. */
-export function freshScan(ship) {
-  return { cooldown: 0, pulse: 0, range: SCAN.range * (ship.scan ?? 1) };
-}
-
-/** Fire a scan. Returns the discovered site, or null when nothing answers. */
-export function fireScan(scanner, ship, system, log) {
-  if (scanner.cooldown > 0) return null;
-  scanner.cooldown = SCAN.cooldown;
-  scanner.pulse = SCAN.pulse;
+export function doScan(state) {
+  if (state.scanCooldown > 0) return null;
+  state.scanCooldown = SCAN.cooldown;
+  const ship = state.ship;
+  state.pulse = { x: ship.x, y: ship.y, r: 8 };
   let best = null;
-  let bestDist = Infinity;
-  for (const world of system.worlds) {
-    const pos = worldPosition(world);
-    const dist = Math.hypot(ship.x - pos.x, ship.y - pos.y);
-    if (dist > scanner.range + world.radius) continue;
-    const site = world.sites.find((s) => !s.found);
-    if (!site) continue;
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = { site, world };
+  let bestD = Infinity;
+  for (const site of state.system.sites) {
+    if (site.charted) continue;
+    const d = Math.hypot(site.x - ship.x, site.y - ship.y);
+    if (d <= ship.scan && d < bestD) {
+      best = site;
+      bestD = d;
     }
   }
-  if (!best) return null;
-  const { site, world } = best;
-  site.found = true;
-  const amount = Math.round(site.amount * (ship.yield ?? 1));
-  log.push({
-    time: null,
-    text: `Found ${site.name} — +${amount} ${resourceName(site.resource)}`,
-  });
-  return { site, world, amount };
+  if (!best) {
+    state.log.unshift('Scan: nothing new in range.');
+    state.log.length = Math.min(state.log.length, 5);
+    return null;
+  }
+  best.charted = true;
+  const amount = SITE_YIELD[best.resource];
+  // The hold caps what is kept: a full hold charts the site but leaves the ore.
+  const kept = Math.min(amount, cargoRoom(state));
+  state.cargo[best.resource] = (state.cargo[best.resource] || 0) + kept;
+  state.stats.sitesCharted += 1;
+  const world = state.system.worlds[best.worldId];
+  if (world) world.visited = true;
+  const found = kept > 0
+    ? `Found ${best.world} — ${best.name} — +${kept} ${RESOURCE_NAMES[best.resource]}`
+    : `Found ${best.world} — ${best.name} — hold full, ${amount} ${RESOURCE_NAMES[best.resource]} left behind`;
+  state.log.unshift(found);
+  state.log.length = Math.min(state.log.length, 5);
+  state.callouts.push({ text: kept > 0 ? `DISCOVERY! +${kept} ${RESOURCE_NAMES[best.resource]}` : 'DISCOVERY! Hold full — sell cargo', t: 0, color: '#ffd166' });
+  return best;
 }
 
-/** Step the scanner's cooldown and pulse fade. */
-export function stepScan(scanner, dt) {
-  scanner.cooldown = Math.max(0, scanner.cooldown - dt);
-  scanner.pulse = Math.max(0, scanner.pulse - dt);
-}
-
-export function resourceName(key) {
-  return { helium: 'Helium-3', ferrite: 'Ferrite', xenocrystal: 'Xenocrystal' }[key] ?? key;
+export function updatePulse(state, dt) {
+  if (!state.pulse) return;
+  state.pulse.r += SCAN.speed * dt;
+  if (state.pulse.r > state.ship.scan + 30) state.pulse = null;
 }

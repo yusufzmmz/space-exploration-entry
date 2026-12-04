@@ -1,82 +1,70 @@
-// The flare: the clock that makes every route a decision. A warning counts down, then a
-// wave leaves the star and sweeps the chart. Open space hurts; a world's shadow — the far
-// side of a world from the star — and a docked station shelter the ship. The wave is drawn
-// as a ring, so the danger is always readable at a glance.
-import { FLARE, SHIP, STAR } from './config.js';
-import { worldPosition } from './system.js';
+// LUMENFALL — the flare clock: countdown, wave, shelter. One job: solar weather.
+import { FLARE, HULL, STAR } from './config.js';
+import { damageScale } from './economy.js';
 
-/** Fresh flare state for a run. */
-export function freshFlare() {
-  return {
-    count: 0,
-    phase: 'calm', // calm -> warning -> wave -> calm
-    timer: FLARE.firstWarning,
-    waveRadius: 0,
-    hits: 0,
-    // One hull hit per wave, however long the ship rides the front: the wave is a
-    // moment of danger, not a drain that kills a ship standing still in it.
-    hitTaken: false,
-  };
-}
-
-/** Step the flare clock. Returns events (warning started, wave started, wave passed). */
-export function stepFlare(flare, ship, system, dt) {
-  const events = [];
-  flare.timer -= dt;
-  if (flare.phase === 'calm' && flare.timer <= 0) {
-    flare.phase = 'warning';
-    flare.timer = FLARE.warning;
-    events.push({ type: 'flare-warning', seconds: FLARE.warning });
-  } else if (flare.phase === 'warning' && flare.timer <= 0) {
-    flare.phase = 'wave';
-    flare.waveRadius = STAR.radius;
-    flare.hitTaken = false;
-    events.push({ type: 'flare-wave' });
-  } else if (flare.phase === 'wave') {
-    flare.waveRadius += FLARE.waveSpeed * dt;
-    // The wave front passing the ship in open space burns the hull — once per wave.
-    const dist = Math.hypot(ship.x - STAR.x, ship.y - STAR.y);
-    if (!flare.hitTaken && Math.abs(dist - flare.waveRadius) < 14 && !isSheltered(ship, system)) {
-      const damage = Math.round((SHIP.flareHit / (ship.shield ?? 1)) * (ship.flareShield ? 0.5 : 1));
-      ship.hull = Math.max(0, ship.hull - damage);
-      flare.hits += 1;
-      flare.hitTaken = true;
-      events.push({ type: 'flare-hit', damage });
+export function updateFlare(state, dt) {
+  if (state.mode === 'roam') return; // Free Roam has no flares.
+  const flare = state.flare;
+  if (flare.wave) {
+    flare.wave.r += FLARE.waveSpeed * dt;
+    const shipD = Math.hypot(state.ship.x - STAR.x, state.ship.y - STAR.y);
+    if (!flare.wave.hitTaken && flare.wave.r >= shipD - 4) {
+      flare.wave.hitTaken = true;
+      if (!isSheltered(state) && state.docked === null) {
+        const dmg = Math.round(HULL.flareHit * damageScale(state));
+        state.ship.hull = Math.max(0, state.ship.hull - dmg);
+        state.callouts.push({ text: `FLARE HIT! −${dmg} hull`, t: 0, color: '#ff5a5a' });
+        state.log.unshift(`Flare wave hit the ship — hull ${state.ship.hull}%.`);
+      } else {
+        state.callouts.push({ text: 'SHELTERED — the wave passes over', t: 0, color: '#7fe0a8' });
+        state.log.unshift('Sheltered through the flare wave.');
+      }
+      state.log.length = Math.min(state.log.length, 5);
     }
-    if (flare.waveRadius > 560) {
-      flare.phase = 'calm';
+    if (flare.wave.r > 780) {
+      flare.wave = null;
       flare.count += 1;
-      flare.timer = FLARE.firstWarning;
-      flare.waveRadius = 0;
-      events.push({ type: 'flare-passed', count: flare.count });
+      if (state.mode === 'campaign' && flare.count >= FLARE.maxFlares) {
+        state.results = { reason: 'flare', headline: 'THIRD FLARE SPENT', sub: 'The chart keeps what was found.' };
+        state.screen = 'results';
+      } else {
+        flare.nextIn = FLARE.gap;
+      }
     }
+    return;
   }
-  return events;
+  flare.nextIn -= dt;
+  if (flare.nextIn <= 0) {
+    flare.wave = { r: STAR.r + 6, hitTaken: false };
+    state.callouts.push({ text: 'FLARE WAVE!', t: 0, color: '#ff5a5a' });
+    state.log.unshift('Flare wave leaving Solenne — find shelter!');
+    state.log.length = Math.min(state.log.length, 5);
+  }
 }
 
-/** Sheltered when docked, or in a world's shadow from the star. */
-export function isSheltered(ship, system) {
-  if (ship.docked) return true;
-  for (const world of system.worlds) {
-    const pos = worldPosition(world);
-    const toShip = Math.hypot(ship.x - STAR.x, ship.y - STAR.y);
-    const toWorld = Math.hypot(pos.x - STAR.x, pos.y - STAR.y);
-    if (toShip <= toWorld) continue;
-    // The ship is beyond the world, near the star-world line: the world blocks the flare.
-    const dx = ship.x - STAR.x;
-    const dy = ship.y - STAR.y;
-    const wx = pos.x - STAR.x;
-    const wy = pos.y - STAR.y;
-    const along = (dx * wx + dy * wy) / (toWorld || 1);
-    const across = Math.abs(dx * wy - dy * wx) / (toWorld || 1);
-    if (along > toWorld && across < world.radius * 1.4) return true;
+// Sheltered when a world stands between the ship and the star.
+export function isSheltered(state) {
+  const sx = state.ship.x - STAR.x;
+  const sy = state.ship.y - STAR.y;
+  const shipD = Math.hypot(sx, sy);
+  for (const world of state.system.worlds) {
+    const wx = world.x - STAR.x;
+    const wy = world.y - STAR.y;
+    const worldD = Math.hypot(wx, wy);
+    if (shipD <= worldD) continue; // must be beyond the world, away from the star
+    const dot = (sx * wx + sy * wy) / (shipD * worldD);
+    const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+    const shadow = Math.asin(Math.min(1, (world.radius + 6) / worldD));
+    if (angle < shadow) return true;
   }
   return false;
 }
 
-/** Seconds until the next flare, for the HUD banner. */
-export function flareCountdown(flare) {
-  if (flare.phase === 'warning') return Math.max(0, Math.ceil(flare.timer));
-  if (flare.phase === 'wave') return 0;
-  return Math.max(0, Math.ceil(flare.timer));
+export function flareClock(state) {
+  if (state.mode === 'roam') return 'NO FLARES';
+  if (state.flare.wave) return 'WAVE INBOUND';
+  const s = Math.max(0, Math.ceil(state.flare.nextIn));
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `FLARE IN ${mm}:${ss}`;
 }
