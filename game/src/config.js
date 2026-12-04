@@ -27,9 +27,11 @@ export const SHIP = {
 
 /** Gravity: a world's pull inside its reach, and the free slingshot boost near its edge. */
 export const GRAVITY = {
-  reach: 2.6,
+  // Reach and slingshot band sit outside the collision zone (planet radius + ship
+  // radius), so skimming a world's edge throws the ship onward, free, without bouncing.
+  reach: 3.2,
   pull: 150,
-  slingRadius: 1.35,
+  slingRadius: 3.0,
   slingBoost: 150,
   slingCooldown: 4,
 };

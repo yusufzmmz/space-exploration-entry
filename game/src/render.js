@@ -88,8 +88,8 @@ export function createRenderer(canvas) {
     ctx.arc(STAR.x, STAR.y, STAR.radius, 0, Math.PI * 2);
     ctx.fill();
     text('AUREL', STAR.x, STAR.y + 4, 13, '#5a3a10', 'center', '700');
-    // Asteroid belts.
-    ctx.fillStyle = '#9aa3b5';
+    // Asteroid belts: dim rocks, so they read as hazards, not bubbles.
+    ctx.fillStyle = 'rgba(125,133,152,0.85)';
     for (const rock of system.asteroids) {
       const x = STAR.x + Math.cos(rock.angle) * rock.orbit;
       const y = STAR.y + Math.sin(rock.angle) * rock.orbit;
@@ -274,10 +274,10 @@ export function createRenderer(canvas) {
     // Callouts: the big readable moments.
     for (const call of state.callouts) {
       const age = state.time - call.at;
-      if (age > 2.2) continue;
-      const alpha = age < 1.6 ? 1 : 1 - (age - 1.6) / 0.6;
+      if (age > 3.0) continue;
+      const alpha = age < 2.2 ? 1 : 1 - (age - 2.2) / 0.8;
       ctx.globalAlpha = alpha;
-      text(call.text, 640, 120 + call.slot * 34, 26, call.color, 'center', '800');
+      text(call.text, 640, 116 + call.slot * 38, 24, call.color, 'center', '800');
       ctx.globalAlpha = 1;
     }
   }

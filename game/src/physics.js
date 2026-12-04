@@ -40,7 +40,9 @@ export function stepShip(ship, system, thrust, dt) {
         events.push({ type: 'sling', world: world.name, boost: Math.round(boost) });
       }
     }
-    // A world is solid: bouncing off it costs hull.
+    // A world is solid: bouncing off it costs hull, with a grace period so one bad
+    // approach cannot shred the ship in a second.
+    ship.bumpCooldown = Math.max(0, (ship.bumpCooldown ?? 0) - dt);
     if (dist < world.radius + SHIP.radius) {
       const nx = (ship.x - pos.x) / dist;
       const ny = (ship.y - pos.y) / dist;
@@ -50,8 +52,11 @@ export function stepShip(ship, system, thrust, dt) {
       if (into < 0) {
         ship.vx -= 1.6 * into * nx;
         ship.vy -= 1.6 * into * ny;
-        ship.hull = Math.max(0, ship.hull - 6);
-        events.push({ type: 'bump', world: world.name });
+        if (ship.bumpCooldown <= 0) {
+          ship.hull = Math.max(0, ship.hull - 6);
+          ship.bumpCooldown = 1.0;
+          events.push({ type: 'bump', world: world.name });
+        }
       }
     }
   }
@@ -75,15 +80,18 @@ export function stepShip(ship, system, thrust, dt) {
     ship.vy *= -0.4;
     events.push({ type: 'edge' });
   }
-  // Rocks: a hit costs hull and knocks the ship aside.
+  // Rocks: a hit costs hull and knocks the ship aside. A short grace period after a
+  // hit keeps one belt crossing from shredding the ship outright.
+  ship.rockCooldown = Math.max(0, (ship.rockCooldown ?? 0) - dt);
   for (const rock of system.asteroids) {
     const rx = 640 + Math.cos(rock.angle) * rock.orbit;
     const ry = 360 + Math.sin(rock.angle) * rock.orbit;
     const dx = ship.x - rx;
     const dy = ship.y - ry;
     const dist = Math.hypot(dx, dy);
-    if (dist < rock.radius + SHIP.radius) {
-      ship.hull = Math.max(0, ship.hull - SHIP.rockHit);
+    if (dist < rock.radius + SHIP.radius && ship.rockCooldown <= 0) {
+      ship.hull = Math.max(0, ship.hull - 8);
+      ship.rockCooldown = 1.5;
       const push = 120 / (dist || 1);
       ship.vx += dx * push;
       ship.vy += dy * push;

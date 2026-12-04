@@ -8,7 +8,6 @@ import { SCREEN_PLAY, SCREEN_RESULTS, SCREEN_TITLE } from './render.js';
 import { worldPosition } from './system.js';
 
 const START_SECONDS = 4;
-const SLING_SECONDS = 46;
 const FLARE_SECONDS = 34;
 const RESULTS_SECONDS = 240;
 
@@ -50,8 +49,17 @@ function autoplay(state, seconds) {
     const target = nearestTarget(state);
     let thrust = { x: 0, y: 0 };
     if (target) {
+      // Hold off at a standoff from the world — close enough to scan (range 230), far
+      // enough not to grind against it. The route between worlds skims other worlds'
+      // edges on the way, which is where the slingshots happen.
       const pos = worldPosition(target);
-      thrust = steerTo(state, pos.x, pos.y);
+      const dx = state.ship.x - pos.x;
+      const dy = state.ship.y - pos.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const standoff = target.radius + 55;
+      const tx = pos.x + (dx / dist) * standoff;
+      const ty = pos.y + (dy / dist) * standoff;
+      thrust = steerTo(state, tx, ty);
     }
     state.step(thrust, state.scanner.cooldown <= 0, false, STEP);
     if (state.ship.hull <= 0) break;
@@ -66,8 +74,20 @@ function autoplay(state, seconds) {
  */
 export function stageShot(name, state) {
   state.reset();
+  // The step function does not advance while the screen is the title, so the staged
+  // scenes run with the play screen live, whatever they draw over it.
+  state.screen = SCREEN_PLAY;
   if (name === 'sling') {
-    autoplay(state, SLING_SECONDS);
+    // Play in short bursts until a slingshot callout is fresh on screen (or the run
+    // ends): the shot must show the hook mechanic landing, not just a discovery.
+    for (let played = 0; played < 70; played += 5) {
+      autoplay(state, 5);
+      const fresh = state.callouts.some(
+        (c) => c.text.startsWith('SLINGSHOT!') && state.time - c.at < 2.5,
+      );
+      if (fresh) break;
+      if (state.ship.hull <= 0) break;
+    }
     return { screen: SCREEN_PLAY };
   }
   if (name === 'flare') {
@@ -82,5 +102,6 @@ export function stageShot(name, state) {
     return { screen: SCREEN_RESULTS };
   }
   for (let i = 0; i < START_SECONDS / STEP; i += 1) state.step({ x: 0, y: 0 }, false, false, STEP);
+  state.screen = SCREEN_TITLE;
   return { screen: SCREEN_TITLE };
 }

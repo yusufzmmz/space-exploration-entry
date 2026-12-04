@@ -76,7 +76,7 @@ export function drawResults(renderer, state) {
   const { total, found } = siteCounts(state.system);
   const done = state.missions.filter((m) => m.done).length;
   const stars = state.missions.reduce((n, m) => n + m.stars, 0);
-  ctx.fillStyle = 'rgba(5,7,15,0.62)';
+  ctx.fillStyle = 'rgba(5,7,15,0.8)';
   ctx.fillRect(0, 0, 1280, 720);
   renderer.panel(330, 80, 620, 520);
   const complete = found === total;

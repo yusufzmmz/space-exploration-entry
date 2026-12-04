@@ -13,6 +13,9 @@ export function freshFlare() {
     timer: FLARE.firstWarning,
     waveRadius: 0,
     hits: 0,
+    // One hull hit per wave, however long the ship rides the front: the wave is a
+    // moment of danger, not a drain that kills a ship standing still in it.
+    hitTaken: false,
   };
 }
 
@@ -27,15 +30,17 @@ export function stepFlare(flare, ship, system, dt) {
   } else if (flare.phase === 'warning' && flare.timer <= 0) {
     flare.phase = 'wave';
     flare.waveRadius = STAR.radius;
+    flare.hitTaken = false;
     events.push({ type: 'flare-wave' });
   } else if (flare.phase === 'wave') {
     flare.waveRadius += FLARE.waveSpeed * dt;
-    // The wave front passing the ship in open space burns the hull.
+    // The wave front passing the ship in open space burns the hull — once per wave.
     const dist = Math.hypot(ship.x - STAR.x, ship.y - STAR.y);
-    if (Math.abs(dist - flare.waveRadius) < 14 && !isSheltered(ship, system)) {
+    if (!flare.hitTaken && Math.abs(dist - flare.waveRadius) < 14 && !isSheltered(ship, system)) {
       const damage = Math.round((SHIP.flareHit / (ship.shield ?? 1)) * (ship.flareShield ? 0.5 : 1));
       ship.hull = Math.max(0, ship.hull - damage);
       flare.hits += 1;
+      flare.hitTaken = true;
       events.push({ type: 'flare-hit', damage });
     }
     if (flare.waveRadius > 560) {

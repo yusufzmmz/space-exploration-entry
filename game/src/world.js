@@ -38,6 +38,8 @@ export function createWorld(random, shipId = 'kestrel', mode = 'campaign') {
   function callout(text, color = '#ffd166') {
     state.callouts.push({ text, color, at: state.time, slot: state.calloutSlot });
     state.calloutSlot = (state.calloutSlot + 1) % 3;
+    // Prune spent callouts so the stack never grows stale.
+    state.callouts = state.callouts.filter((c) => state.time - c.at <= 3.5);
   }
 
   function checkMissions() {
@@ -100,7 +102,7 @@ export function createWorld(random, shipId = 'kestrel', mode = 'campaign') {
         callout(`SLINGSHOT! +${ev.boost} speed around ${ev.world}`, '#7fe3ff');
         state.log.push({ text: `Slingshot around ${ev.world} — free speed` });
       }
-      if (ev.type === 'rock') callout('ROCK HIT! −12 hull', '#ff5d5d');
+      if (ev.type === 'rock') callout('ROCK HIT! −8 hull', '#ff5d5d');
       if (ev.type === 'bump') callout(`Hull scrape on ${ev.world}`, '#ff5d5d');
     }
     // Docked: the hull is patched slowly. Fuel is bought, never free.
