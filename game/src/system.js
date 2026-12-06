@@ -1,4 +1,5 @@
-// LUMENFALL — the chart: 12 named worlds, 120 named sites, 2 asteroid belts.
+// LUMENFALL — the chart: 12 named worlds, 120 named sites, 12 named anomalies,
+// 2 asteroid belts.
 // One job: build the whole system from a fixed seed so every run matches.
 import { mulberry32, range, clamp } from './random.js';
 import { STAR } from './config.js';
@@ -86,8 +87,43 @@ export function buildSystem(seed) {
     starfield.push({ x: rng() * 1280, y: rng() * 720, r: range(rng, 0.5, 1.8), tw: range(rng, 0, Math.PI * 2) });
   }
 
-  return { worlds, sites, belts, starfield };
+  // One named anomaly per world, placed further out than its sites: the chart
+  // rewards going further, and every anomaly changes the next move when found.
+  const anomalies = worlds.map((world, wi) => {
+    const def = ANOMALY_DEFS[wi];
+    const a = range(rng, 0, Math.PI * 2);
+    const d = world.radius + range(rng, 52, 80);
+    return {
+      id: wi,
+      worldId: world.id,
+      world: world.name,
+      name: def.name,
+      kind: def.kind,
+      amount: def.amount,
+      x: clamp(world.x + Math.cos(a) * d, 10, 1270),
+      y: clamp(world.y + Math.sin(a) * d, 44, 710),
+      charted: false,
+    };
+  });
+
+  return { worlds, sites, belts, starfield, anomalies };
 }
+
+// The twelve anomalies: name + what finding one does. Effects live in scan.js.
+const ANOMALY_DEFS = [
+  { name: 'Amber Cache', kind: 'fuel', amount: 40 },
+  { name: 'Rust Reliquary', kind: 'credits', amount: 150 },
+  { name: 'Hoarfrost Heart', kind: 'hull', amount: 30 },
+  { name: 'Bog Lantern', kind: 'overcharge', amount: 90 },
+  { name: 'Groveheart Relic', kind: 'flarechart', amount: 60 },
+  { name: 'Umbral Vault', kind: 'credits', amount: 150 },
+  { name: 'Prismheart', kind: 'overcharge', amount: 90 },
+  { name: 'Ember Reliquary', kind: 'fuel', amount: 40 },
+  { name: 'Whiteout Beacon', kind: 'hull', amount: 30 },
+  { name: "Shepherd's Hoard", kind: 'credits', amount: 250 },
+  { name: 'Tide Reliquary', kind: 'flarechart', amount: 60 },
+  { name: 'Mist Lantern', kind: 'fuel', amount: 40 },
+];
 
 export function worldById(system, id) {
   return system.worlds[id];
@@ -99,6 +135,10 @@ export function sitesOfWorld(system, worldId) {
 
 export function chartedCount(system) {
   return system.sites.filter((s) => s.charted).length;
+}
+
+export function anomaliesCharted(system) {
+  return system.anomalies.filter((a) => a.charted).length;
 }
 
 export function worldsCharted(system) {

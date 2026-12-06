@@ -1,7 +1,7 @@
 // LUMENFALL — draw the chart, the ship and the HUD. One job: rendering.
 import { VIEW, STAR, CALLOUT, SHIP_SCALE } from './config.js';
 import { clamp } from './random.js';
-import { chartedCount, worldsCharted } from './system.js';
+import { chartedCount, worldsCharted, anomaliesCharted } from './system.js';
 import { cargoValue } from './economy.js';
 import { flareClock, isSheltered } from './flare.js';
 
@@ -13,6 +13,7 @@ export function draw(ctx, state) {
   drawOrbits(ctx, state);
   drawWorlds(ctx, state);
   drawSites(ctx, state);
+  drawAnomalies(ctx, state);
   drawFlare(ctx, state);
   drawPulse(ctx, state);
   drawShip(ctx, state);
@@ -80,6 +81,65 @@ function drawOrbits(ctx, state) {
   }
 }
 
+// Deterministic 0..1 hash for surface detail — same marks every frame.
+function hash(n) {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+// Each world's kind is drawn, not just named: caps, cracks, facets, halos.
+function drawSurface(ctx, world) {
+  const { x, y, radius: r, kind, id } = world;
+  if (kind === 'ice world' || kind === 'tundra world') {
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.ellipse(x, y - r * 0.62, r * 0.62, r * 0.3, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'volcanic world' || kind === 'basalt world') {
+    ctx.strokeStyle = kind === 'volcanic world' ? 'rgba(255,190,60,0.8)' : 'rgba(10,10,18,0.55)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const a = hash(id * 7 + i) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85);
+      ctx.stroke();
+    }
+  } else if (kind === 'crystal world') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) {
+      const a = hash(id * 13 + i) * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(x - Math.cos(a) * r * 0.8, y - Math.sin(a) * r * 0.8);
+      ctx.lineTo(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8);
+      ctx.stroke();
+    }
+  } else if (kind === 'mist world') {
+    ctx.strokeStyle = 'rgba(200,220,255,0.35)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.45, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (kind === 'ocean world') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.66, Math.PI * 1.05, Math.PI * 1.55);
+    ctx.stroke();
+  } else {
+    // garden / forest / swamp / rust desert: speckle terrain.
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let i = 0; i < 6; i++) {
+      const a = hash(id * 31 + i) * Math.PI * 2;
+      const d = hash(id * 57 + i) * r * 0.62;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 2 + hash(id * 91 + i) * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function drawWorlds(ctx, state) {
   ctx.textAlign = 'center';
   for (const world of state.system.worlds) {
@@ -91,6 +151,7 @@ function drawWorlds(ctx, state) {
     ctx.beginPath();
     ctx.arc(world.x - world.radius * 0.3, world.y - world.radius * 0.3, world.radius * 0.45, 0, Math.PI * 2);
     ctx.fill();
+    drawSurface(ctx, world);
     if (world.name === 'Tarnok') {
       ctx.strokeStyle = 'rgba(224,178,90,0.7)';
       ctx.lineWidth = 3;
@@ -147,6 +208,50 @@ function drawSites(ctx, state) {
     ctx.font = '11px monospace';
     ctx.textAlign = 'left';
     ctx.fillText(`${best.name} · ${best.world}`, best.x + 10, best.y - 8);
+  }
+}
+
+// Anomalies: gold diamonds, pulsing while uncharted, filled once found.
+function drawAnomalies(ctx, state) {
+  for (const anomaly of state.system.anomalies) {
+    if (!anomaly.charted) {
+      const pulse = 0.55 + 0.45 * Math.sin(state.time * 3 + anomaly.id * 1.7);
+      ctx.strokeStyle = `rgba(255,179,230,${0.5 + 0.5 * pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(anomaly.x, anomaly.y - 8);
+      ctx.lineTo(anomaly.x + 8, anomaly.y);
+      ctx.lineTo(anomaly.x, anomaly.y + 8);
+      ctx.lineTo(anomaly.x - 8, anomaly.y);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ffb3e6';
+      ctx.beginPath();
+      ctx.moveTo(anomaly.x, anomaly.y - 5);
+      ctx.lineTo(anomaly.x + 5, anomaly.y);
+      ctx.lineTo(anomaly.x, anomaly.y + 5);
+      ctx.lineTo(anomaly.x - 5, anomaly.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // Label the nearest anomaly to the ship, found or not.
+  let best = null;
+  let bestD = 130;
+  for (const anomaly of state.system.anomalies) {
+    const d = Math.hypot(anomaly.x - state.ship.x, anomaly.y - state.ship.y);
+    if (d < bestD) { best = anomaly; bestD = d; }
+  }
+  if (best) {
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'left';
+    const label = best.charted ? `${best.name} · ${best.world}` : `? ${best.name} · ${best.world}`;
+    // Dark backing so the label stays readable over worlds and labels.
+    ctx.fillStyle = 'rgba(6,10,24,0.78)';
+    ctx.fillRect(best.x + 9, best.y - 21, ctx.measureText(label).width + 6, 15);
+    ctx.fillStyle = '#ffb3e6';
+    ctx.fillText(label, best.x + 12, best.y - 10);
   }
 }
 
@@ -269,10 +374,18 @@ function drawHud(ctx, state) {
   ctx.font = 'bold 13px monospace';
   ctx.fillText(`◈ ${state.credits}`, 656, 22);
   ctx.fillStyle = '#e8ecff';
-  ctx.fillText(`CHART ${chartedCount(state.system)}/120`, 740, 22);
-  ctx.fillText(`WORLDS ${worldsCharted(state.system)}/12`, 880, 22);
+  ctx.fillText(`CHART ${chartedCount(state.system)}/120`, 730, 22);
+  ctx.fillText(`WORLDS ${worldsCharted(state.system)}/12`, 838, 22);
+  ctx.fillStyle = '#ffb3e6';
+  ctx.fillText(`ANOM ${anomaliesCharted(state.system)}/12`, 946, 22);
   ctx.fillStyle = state.flare.wave ? '#ff5a5a' : '#ff9a5a';
-  ctx.fillText(flareClock(state), 1010, 22);
+  ctx.fillText(flareClock(state), 1055, 22);
+  if (state.shelterStreak > 0) {
+    ctx.fillStyle = '#7fe0a8';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(`FLARELINE ×${state.shelterStreak}`, 1055, 52);
+    ctx.font = 'bold 13px monospace';
+  }
   const mm = String(Math.floor(state.time / 60)).padStart(2, '0');
   const ss = String(Math.floor(state.time % 60)).padStart(2, '0');
   ctx.fillStyle = '#9fb2e8';

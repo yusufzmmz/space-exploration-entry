@@ -1,4 +1,4 @@
-# LUMENFALL — 12 worlds · 9 ships · 120 sites · 12 contracts · 3 modes
+# LUMENFALL v2 — ride the flareline: 12 worlds · 9 ships · 120 sites · 12 anomalies · 16 contracts · 3 modes
 
 [![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 [![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/yusufzmmz/space-exploration-entry/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
@@ -6,7 +6,9 @@
 
 Burn fuel to go fast, or ride gravity for free — the flare clock decides what you can reach.
 
-A top-down space exploration game for the make.fun bounty "Make the best space exploration game". Chart the Solenne system: 12 named worlds, 120 named sites, 9 named ships, 12 named contracts with star scoring, and 3 modes. Solar flares sweep out from the star; hide in a world's shadow or dock at a station when the wave comes. Slingshot around worlds for free speed. Scan sites, sell Helium-3, Ferrite and Xenocrystal at stations, buy upgrades.
+A top-down space exploration game for the make.fun bounty "Make the best space exploration game". Chart the Solenne system: 12 named worlds, 120 named sites, 9 named ships, 16 named contracts of four kinds (chart, deliver, salvage, reach) with star scoring, and 3 modes. Solar flares sweep out from the star; hide in a world's shadow or dock at a station when the wave comes — shelter in open space and the flareline pays you, more for every wave in the streak. Slingshot around worlds for free speed. Scan sites, sell Helium-3, Ferrite and Xenocrystal at stations, buy upgrades.
+
+Beyond the sites, one named anomaly hides far out at every world — a fuel cache, a credit hoard, a hull patch, a chart that pushes the next flare back, a scanner overcharge. Finding one changes your next move: burn the fuel now, run the far contract, ride the hot scanner before it cools.
 
 ## How to play
 
@@ -15,7 +17,7 @@ A top-down space exploration game for the make.fun bounty "Make the best space e
 - **Q** — scan: reveals the nearest uncharted site in range (the hold caps what you keep — sell at stations to make room)
 - **E** — dock at a station / undock (docking repairs the hull)
 - **Click a world** — plot a route, autopilot flies to its standoff point
-- **M** — contracts (12)
+- **M** — contracts (16)
 - **P** — pause
 
 ## Modes

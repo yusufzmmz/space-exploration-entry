@@ -3,7 +3,7 @@ import { VIEW, UPGRADES, PRICES } from './config.js';
 import { SHIPS } from './ships.js';
 import { MISSIONS, missionProgress } from './missions.js';
 import { RESOURCE_NAMES, cargoValue, cargoUnits, refuelCost } from './economy.js';
-import { chartedCount, worldsCharted } from './system.js';
+import { chartedCount, worldsCharted, anomaliesCharted } from './system.js';
 
 export function drawTitle(ctx, state) {
   ctx.fillStyle = 'rgba(4,7,18,0.88)';
@@ -14,7 +14,7 @@ export function drawTitle(ctx, state) {
   ctx.fillText('LUMENFALL', 640, 130);
   ctx.fillStyle = '#e8ecff';
   ctx.font = '20px monospace';
-  ctx.fillText('12 worlds · 9 ships · 120 sites · 12 contracts · 3 modes', 640, 168);
+  ctx.fillText('12 worlds · 9 ships · 120 sites · 12 anomalies · 16 contracts · 3 modes', 640, 168);
   ctx.fillStyle = '#7fe0ff';
   ctx.font = 'italic 17px monospace';
   ctx.fillText('Burn fuel to go fast, or ride gravity for free —', 640, 202);
@@ -61,7 +61,7 @@ export function drawTitle(ctx, state) {
   ctx.fillStyle = '#9fb2e8';
   ctx.font = '13px monospace';
   ctx.fillText('WASD / arrows thrust · SPACE brake · Q scan · E dock · click a world to plot a route', 640, 596);
-  ctx.fillText('Find shelter behind a world when the flare wave comes. Sell cargo at stations.', 640, 618);
+  ctx.fillText('Shelter behind a world when the flare wave comes — open-space shelter pays a flareline bonus. Sell cargo at stations.', 640, 618);
   ctx.fillStyle = '#5a6a9a';
   ctx.font = '11px monospace';
   ctx.fillText('A game of fuel, gravity and timing. All art, sound and names are original.', 640, 660);
@@ -87,16 +87,18 @@ export function drawResults(ctx, state) {
   const ss = String(Math.floor(state.time % 60)).padStart(2, '0');
   const rows = [
     ['Sites charted', `${chartedCount(state.system)}/120`],
+    ['Anomalies found', `${anomaliesCharted(state.system)}/12`],
     ['Worlds reached', `${worldsCharted(state.system)}/12`],
-    ['Contracts done', `${state.missionState.filter((m) => m.done).length}/12`],
-    ['Stars earned', `★ ${stars}/36`],
+    ['Contracts done', `${state.missionState.filter((m) => m.done).length}/16`],
+    ['Stars earned', `★ ${stars}/48`],
+    ['Best flareline', `×${state.stats.bestStreak}`],
     ['Credits', `◈ ${state.credits}`],
     ['Fuel burned', `${Math.round(state.stats.fuelUsed)}`],
     ['Time', `${mm}:${ss}`],
   ];
   ctx.font = '17px monospace';
   rows.forEach(([label, value], i) => {
-    const y = 226 + i * 30;
+    const y = 218 + i * 26;
     ctx.fillStyle = '#9fb2e8';
     ctx.textAlign = 'right';
     ctx.fillText(label, 560, y);
@@ -127,21 +129,25 @@ export function drawContracts(ctx, state) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffd166';
   ctx.font = 'bold 18px monospace';
-  ctx.fillText('CONTRACTS — 12', 330, 96);
+  ctx.fillText('CONTRACTS — 16', 330, 96);
   ctx.fillStyle = '#9fb2e8';
   ctx.font = '12px monospace';
-  ctx.fillText('M — close · complete a contract by charting or delivering at its world', 330, 116);
+  ctx.fillText('M — close · chart, deliver, salvage an anomaly, or dock at the named world', 330, 116);
   MISSIONS.forEach((m, i) => {
-    const y = 142 + i * 40;
+    const y = 142 + i * 31;
     const ms = state.missionState[m.id];
     const prog = missionProgress(state, m);
     ctx.fillStyle = ms.done ? '#7fe0a8' : '#e8ecff';
-    ctx.font = 'bold 14px monospace';
+    ctx.font = 'bold 13px monospace';
     ctx.fillText(`${ms.done ? '✓' : '○'} ${m.name}`, 330, y);
     ctx.fillStyle = '#9fb2e8';
     ctx.font = '12px monospace';
-    const need = m.kind === 'chart' ? `${prog.have}/${prog.need} sites on ${m.world}` : `${prog.have}/${prog.need} ${RESOURCE_NAMES[m.resource]} → ${m.world}`;
-    ctx.fillText(need, 330, y + 16);
+    let need;
+    if (m.kind === 'chart') need = `chart ${prog.have}/${prog.need} sites · ${m.world}`;
+    else if (m.kind === 'deliver') need = `${prog.have}/${prog.need} ${RESOURCE_NAMES[m.resource]} → ${m.world}`;
+    else if (m.kind === 'salvage') need = `chart the anomaly · ${m.world}`;
+    else need = `dock at ${m.world} Station`;
+    ctx.fillText(need, 600, y);
     ctx.fillStyle = '#ffd166';
     ctx.textAlign = 'right';
     ctx.fillText(ms.done ? `★${ms.stars} · ◈${m.reward}` : `◈${m.reward} · ${m.limit}s`, 950, y);

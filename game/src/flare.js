@@ -13,8 +13,18 @@ export function updateFlare(state, dt) {
       if (!isSheltered(state) && state.docked === null) {
         const dmg = Math.round(HULL.flareHit * damageScale(state));
         state.ship.hull = Math.max(0, state.ship.hull - dmg);
+        state.shelterStreak = 0;
         state.callouts.push({ text: `FLARE HIT! −${dmg} hull`, t: 0, color: '#ff5a5a' });
         state.log.unshift(`Flare wave hit the ship — hull ${state.ship.hull}%.`);
+      } else if (state.docked === null) {
+        // Riding the flareline: sheltering in open space pays, and pays
+        // more the longer the streak runs. Docking is safe but earns none.
+        state.shelterStreak += 1;
+        state.stats.bestStreak = Math.max(state.stats.bestStreak, state.shelterStreak);
+        const bonus = 20 * state.shelterStreak;
+        state.credits += bonus;
+        state.callouts.push({ text: `SHELTERED ×${state.shelterStreak} — FLARELINE +◈${bonus}`, t: 0, color: '#7fe0a8' });
+        state.log.unshift(`Sheltered through the flare wave — flareline ×${state.shelterStreak}, +◈${bonus}.`);
       } else {
         state.callouts.push({ text: 'SHELTERED — the wave passes over', t: 0, color: '#7fe0a8' });
         state.log.unshift('Sheltered through the flare wave.');

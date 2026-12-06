@@ -1,4 +1,6 @@
-// LUMENFALL — the twelve named contracts. One job: missions + star scoring.
+// LUMENFALL — the sixteen named contracts, four kinds: chart, deliver,
+// salvage (chart a world's anomaly), reach (dock at a far world).
+// One job: missions + star scoring.
 export const MISSIONS = [
   { id: 0, name: 'First Light Run', kind: 'chart', world: 'Virelle', sites: 3, reward: 90, limit: 120, brief: 'Chart 3 sites on Virelle before the light fades.' },
   { id: 1, name: 'The Rust Ledger', kind: 'deliver', world: 'Ostran', resource: 'ferrite', amount: 50, reward: 140, limit: 180, brief: 'Deliver 50 Ferrite to Ostran Station.' },
@@ -12,6 +14,10 @@ export const MISSIONS = [
   { id: 9, name: 'Ring Harvest', kind: 'chart', world: 'Tarnok', sites: 5, reward: 160, limit: 200, brief: 'Chart 5 sites on Tarnok, rings and all.' },
   { id: 10, name: 'Tide Ledger', kind: 'deliver', world: 'Luthra', resource: 'he3', amount: 90, reward: 190, limit: 240, brief: 'Deliver 90 Helium-3 to Luthra Station.' },
   { id: 11, name: 'Mist Cartography', kind: 'chart', world: 'Ondine', sites: 6, reward: 200, limit: 260, brief: 'Chart 6 sites on Ondine through the mist.' },
+  { id: 12, name: "The Gilded Derelict", kind: "salvage", world: "Zorath", reward: 220, limit: 240, brief: "Chart the anomaly burning in Zorath's ash fields." },
+  { id: 13, name: "Shepherd's Hoard", kind: "salvage", world: "Tarnok", reward: 260, limit: 260, brief: "Chart the anomaly hidden in Tarnok's rings." },
+  { id: 14, name: 'Flareline Post', kind: 'reach', world: 'Iverna', reward: 180, limit: 200, brief: 'Dock at Iverna Station — prove the far run can be made.' },
+  { id: 15, name: 'Last Light Landing', kind: 'reach', world: 'Ondine', reward: 240, limit: 280, brief: 'Dock at Ondine Station, the far edge of the chart.' },
 ];
 
 // Stars: 3 when fast and fuel-frugal, 2 inside the limit, else 1.
@@ -27,6 +33,15 @@ export function missionProgress(state, mission) {
   if (mission.kind === 'chart') {
     const have = state.system.sites.filter((s) => s.worldId === world.id && s.charted).length;
     return { done: have >= mission.sites, have, need: mission.sites };
+  }
+  if (mission.kind === 'salvage') {
+    const anomaly = state.system.anomalies.find((a) => a.worldId === world.id);
+    const have = anomaly && anomaly.charted ? 1 : 0;
+    return { done: have >= 1, have, need: 1 };
+  }
+  if (mission.kind === 'reach') {
+    const have = state.docked === world.id ? 1 : 0;
+    return { done: have >= 1, have, need: 1 };
   }
   // Deliveries only count when docked at the contract's own station:
   // hauling the cargo is not the same as handing it over.

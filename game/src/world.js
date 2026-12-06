@@ -54,7 +54,9 @@ export function createState(opts) {
     contractsOpen: false,
     paused: false,
     missionState: MISSIONS.map((m) => ({ id: m.id, done: false, stars: 0 })),
-    stats: { fuelUsed: 0, sitesCharted: 0 },
+    shelterStreak: 0,
+    overcharge: 0,
+    stats: { fuelUsed: 0, sitesCharted: 0, anomalies: 0, bestStreak: 0 },
     results: null,
     selectedMode: 'campaign',
     selectedShip: 0,
@@ -213,6 +215,7 @@ export function stepGame(state, dt, input) {
   }
   updatePulse(state, dt);
   if (state.scanCooldown > 0) state.scanCooldown -= dt;
+  if (state.overcharge > 0) state.overcharge -= dt;
   updateFlare(state, dt);
   updateStaged(state, dt);
 

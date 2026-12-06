@@ -1,6 +1,7 @@
 // LUMENFALL — deterministic staged scenes for screenshots. One job: ?shot= scenes.
-// Shot 1: title. Shot 2: slingshot moment. Shot 3: flare wave, docked + sheltered.
-// Shot 4: run report. Every scene is fixed by the seed, so a retake matches.
+// Shot 1: title. Shot 2: slingshot moment. Shot 3: flare wave, docked + sheltered,
+// an anomaly already found. Shot 4: run report. Every scene is fixed by the
+// seed, so a retake matches.
 import { GRAVITY } from './config.js';
 
 function placeForSlingshot(state, world, tryIndex) {
@@ -62,29 +63,38 @@ export function stageShot(state, shot) {
     state.ship.fuel = 74;
     state.system.sites.slice(0, 12).forEach((s) => { s.charted = true; });
     state.stats.sitesCharted = 12;
+    // Nyxara's anomaly (Umbral Vault, a credit cache) is already found.
+    state.system.anomalies[5].charted = true;
+    state.stats.anomalies = 1;
+    state.credits = 270;
     state.cargo.he3 = 60;
     state.cargo.ferrite = 25;
     state.flare.nextIn = 0.5;
     // Log lines name only sites the staged state actually charted (first twelve:
     // all ten Virelle sites plus Ostran Rust Flats and Ember Dune).
     state.log = [
+      'Anomaly Nyxara — Umbral Vault — +◈150',
       'Docked at Nyxara Station — hull repaired.',
       'Found Ostran — Rust Flats — +30 Helium-3',
       'Found Virelle — Lumen Grove — +25 Ferrite',
-      'Scan: nothing new in range.',
       'Mothwing away. CAMPAIGN — chart the Solenne system.',
     ];
     return;
   }
   if (shot === 4) {
-    // A finished run report: 60 sites, 6 contracts, 16 stars, 1710 credits, 3:00.
+    // A finished run report: 60 sites, 6 anomalies, 6 contracts (one of them
+    // the Zorath salvage), 16 stars, best flareline ×3, 1710 credits, 3:00.
     state.system.sites.slice(0, 60).forEach((s) => { s.charted = true; });
     state.stats.sitesCharted = 60;
+    [0, 1, 2, 3, 4, 7].forEach((id) => { state.system.anomalies[id].charted = true; });
+    state.stats.anomalies = 6;
+    state.stats.bestStreak = 3;
+    const doneIds = [0, 1, 2, 3, 4, 12];
     const stars = [3, 3, 2, 3, 2, 3];
-    for (let i = 0; i < 6; i++) {
-      state.missionState[i].done = true;
-      state.missionState[i].stars = stars[i];
-    }
+    doneIds.forEach((id, i) => {
+      state.missionState[id].done = true;
+      state.missionState[id].stars = stars[i];
+    });
     state.credits = 1710;
     state.time = 180;
     state.ship.fuel = 41;
