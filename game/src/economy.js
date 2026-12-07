@@ -1,4 +1,6 @@
 // LUMENFALL — cargo, credits, prices and upgrades. One job: the economy.
+// Port prices live in trade.js; this file holds the flat base prices and
+// the hold. (sellAll was removed in v3: selling happens at a port's prices.)
 import { PRICES, UPGRADES, FUEL } from './config.js';
 
 export const RESOURCE_NAMES = { he3: 'Helium-3', ferrite: 'Ferrite', xeno: 'Xenocrystal' };
@@ -15,14 +17,6 @@ export function cargoUnits(cargo) {
 // Free hold space on this ship: scanning cannot overfill the hold.
 export function cargoRoom(state) {
   return Math.max(0, state.ship.cargo - cargoUnits(state.cargo));
-}
-
-export function sellAll(state) {
-  const value = cargoValue(state.cargo);
-  if (value <= 0) return 0;
-  state.credits += value;
-  state.cargo = { he3: 0, ferrite: 0, xeno: 0 };
-  return value;
 }
 
 export function refuelCost(state) {

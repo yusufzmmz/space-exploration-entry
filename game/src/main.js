@@ -1,7 +1,7 @@
 // LUMENFALL — boot and frame loop. One job: run the game.
 import { createState, stepGame } from './world.js';
 import { draw } from './render.js';
-import { drawTitle, drawResults, drawContracts, drawShop, drawPaused } from './screens.js';
+import { drawTitle, drawResults, drawContracts, drawShop, drawMarket, drawPaused } from './screens.js';
 import { createInput, attachInput } from './input.js';
 import { stageShot } from './shots.js';
 import { unlockAudio } from './audio.js';
@@ -34,6 +34,7 @@ function frame(now) {
   if (state.screen === 'results') drawResults(ctx, state);
   if (state.contractsOpen) drawContracts(ctx, state);
   if (state.shopOpen) drawShop(ctx, state);
+  if (state.marketOpen) drawMarket(ctx, state);
   if (state.paused) drawPaused(ctx);
   requestAnimationFrame(frame);
 }

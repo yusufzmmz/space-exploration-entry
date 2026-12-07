@@ -1,6 +1,7 @@
 // LUMENFALL — the flare clock: countdown, wave, shelter. One job: solar weather.
 import { FLARE, HULL, STAR } from './config.js';
 import { damageScale } from './economy.js';
+import { marketShift } from './trade.js';
 
 export function updateFlare(state, dt) {
   if (state.mode === 'roam') return; // Free Roam has no flares.
@@ -16,6 +17,21 @@ export function updateFlare(state, dt) {
         state.shelterStreak = 0;
         state.callouts.push({ text: `FLARE HIT! −${dmg} hull`, t: 0, color: '#ff5a5a' });
         state.log.unshift(`Flare wave hit the ship — hull ${state.ship.hull}%.`);
+        // A wave that catches a laden ship shakes cargo loose: hauling a
+        // full hold through a flare is a gamble, not a free ride.
+        let lost = 0;
+        for (const res of ['he3', 'ferrite', 'xeno']) {
+          const spill = Math.floor((state.cargo[res] || 0) * 0.1);
+          if (spill > 0) {
+            state.cargo[res] -= spill;
+            lost += spill;
+          }
+        }
+        if (lost > 0) {
+          state.stats.cargoLost += lost;
+          state.callouts.push({ text: `CARGO LOST −${lost} units in the flare`, t: 0, color: '#ff8a5a' });
+          state.log.unshift(`Flare shook ${lost} units of cargo loose.`);
+        }
       } else if (state.docked === null) {
         // Riding the flareline: sheltering in open space pays, and pays
         // more the longer the streak runs. Docking is safe but earns none.
@@ -39,6 +55,7 @@ export function updateFlare(state, dt) {
         state.screen = 'results';
       } else {
         flare.nextIn = FLARE.gap;
+        marketShift(state);
       }
     }
     return;

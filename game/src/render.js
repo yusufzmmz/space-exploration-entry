@@ -391,18 +391,19 @@ function drawHud(ctx, state) {
   ctx.fillStyle = '#9fb2e8';
   ctx.fillText(`${mm}:${ss}`, 1200, 22);
 
-  // Resource strip, bottom right.
+  // Resource strip, bottom right: hold, its base value, and trade profit.
   ctx.fillStyle = 'rgba(6,10,24,0.82)';
-  ctx.fillRect(980, 686, 300, 34);
+  ctx.fillRect(900, 686, 380, 34);
   ctx.fillStyle = '#e8ecff';
   ctx.font = '12px monospace';
   ctx.textAlign = 'left';
-  ctx.fillText(`He-3 ${state.cargo.he3} · Fe ${state.cargo.ferrite} · Xe ${state.cargo.xeno} · Cargo ◈${cargoValue(state.cargo)}`, 992, 707);
+  ctx.fillText(`He-3 ${state.cargo.he3} · Fe ${state.cargo.ferrite} · Xe ${state.cargo.xeno} · Cargo ◈${cargoValue(state.cargo)} · Trade +◈${state.stats.tradeProfit}`, 912, 707);
   ctx.fillStyle = '#9fb2e8';
-  ctx.fillText('Q scan · E dock · M contracts · P pause', 12, 707);
+  ctx.fillText('Q scan · E dock · M contracts · T market · P pause', 12, 707);
 }
 
 function drawLog(ctx, state) {
+  if (state.marketOpen) return; // the trade board covers the log's corner
   ctx.fillStyle = 'rgba(6,10,24,0.72)';
   ctx.fillRect(8, 520, 430, 158);
   ctx.fillStyle = '#ffd166';

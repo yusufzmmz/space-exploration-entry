@@ -7,7 +7,8 @@ import { stepShip, tryDock } from './physics.js';
 import { updateFlare } from './flare.js';
 import { doScan, updatePulse } from './scan.js';
 import { wasPressed, consumeClick } from './input.js';
-import { buyFuel, buyUpgrade, sellAll } from './economy.js';
+import { buyFuel, buyUpgrade } from './economy.js';
+import { sellAtPort, initMarket } from './trade.js';
 import { sfx } from './audio.js';
 import { updateStaged } from './shots.js';
 
@@ -52,11 +53,15 @@ export function createState(opts) {
     docked: null,
     shopOpen: false,
     contractsOpen: false,
+    marketOpen: false,
+    market: initMarket(),
+    tradeSold: {},
+    tradeLog: [],
     paused: false,
     missionState: MISSIONS.map((m) => ({ id: m.id, done: false, stars: 0 })),
     shelterStreak: 0,
     overcharge: 0,
-    stats: { fuelUsed: 0, sitesCharted: 0, anomalies: 0, bestStreak: 0 },
+    stats: { fuelUsed: 0, sitesCharted: 0, anomalies: 0, bestStreak: 0, tradeProfit: 0, bestDeal: 0, cargoLost: 0 },
     results: null,
     selectedMode: 'campaign',
     selectedShip: 0,
@@ -134,13 +139,21 @@ export function stepGame(state, dt, input) {
   if (wasPressed(input, 'KeyM')) {
     state.contractsOpen = !state.contractsOpen;
     state.shopOpen = false;
+    state.marketOpen = false;
+    sfx.click();
+  }
+  if (wasPressed(input, 'KeyT')) {
+    state.marketOpen = !state.marketOpen;
+    state.shopOpen = false;
+    state.contractsOpen = false;
     sfx.click();
   }
   if (wasPressed(input, 'Escape')) {
     state.contractsOpen = false;
     state.shopOpen = false;
+    state.marketOpen = false;
   }
-  if (wasPressed(input, 'KeyQ') && !state.shopOpen && !state.contractsOpen) {
+  if (wasPressed(input, 'KeyQ') && !state.shopOpen && !state.contractsOpen && !state.marketOpen) {
     const found = doScan(state);
     if (found) sfx.discovery();
     else sfx.scan();
@@ -153,12 +166,18 @@ export function stepGame(state, dt, input) {
     }
   }
 
-  // Shop keys while docked.
+  // Shop keys while docked: selling pays the docked port's prices.
   if (state.shopOpen && state.docked !== null) {
     if (wasPressed(input, 'Digit1')) {
-      const got = sellAll(state);
-      if (got > 0) {
-        state.callouts.push({ text: `SOLD CARGO +◈${got}`, t: 0, color: '#ffd166' });
+      const sale = sellAtPort(state);
+      if (sale.value > 0) {
+        const world = state.system.worlds[state.docked];
+        const trade = sale.profit > 0
+          ? `TRADE! +◈${sale.value} — ${world.name.toUpperCase()} · +◈${sale.profit} OVER BASE`
+          : `SOLD CARGO +◈${sale.value}`;
+        state.callouts.push({ text: trade, t: 0, color: '#ffd166' });
+        state.log.unshift(`Sold cargo at ${world.name} — +◈${sale.value}, trade +◈${sale.profit} over base.`);
+        state.log.length = Math.min(state.log.length, 5);
         sfx.coin();
       }
     }
@@ -188,7 +207,7 @@ export function stepGame(state, dt, input) {
 
   // Click a world to plot a route (autopilot to its standoff point).
   const click = consumeClick(input);
-  if (click && !state.shopOpen && !state.contractsOpen) {
+  if (click && !state.shopOpen && !state.contractsOpen && !state.marketOpen) {
     let best = null;
     let bestD = 1e9;
     for (const world of state.system.worlds) {
@@ -210,7 +229,7 @@ export function stepGame(state, dt, input) {
     }
   }
 
-  if (!state.shopOpen && !state.contractsOpen) {
+  if (!state.shopOpen && !state.contractsOpen && !state.marketOpen) {
     stepShip(state, dt, input);
   }
   updatePulse(state, dt);
